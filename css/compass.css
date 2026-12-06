@@ -12,3 +12,7 @@
 .sub-block { border-top: var(--border-w, 1px) solid var(--border, #8884); padding-top: var(--space-2, .75rem); margin-top: var(--space-3, 1rem); }
 .sub-block h3 { margin: 0 0 .4rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .seg { display: inline-flex; gap: 2px; margin: .5rem 0; flex-wrap: wrap; }
+
+.play-card[data-play] { cursor: pointer; transition: border-color .15s, transform .12s, background .15s; }
+.play-card[data-play]:hover { border-color: var(--accent, #e8912d); background: color-mix(in srgb, var(--accent, #e8912d) 8%, transparent); }
+.play-card[data-play]:active { transform: scale(.985); }
