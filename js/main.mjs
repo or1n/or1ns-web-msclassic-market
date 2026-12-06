@@ -12,7 +12,7 @@ const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
 let INF = null;
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-const UI = { mode: load("compass.mode", "baskets"), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 } } };
+const UI = { crate: 0, mode: load("compass.mode", "baskets"), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 } } };
 const BASE = new Date(2026, 0, 1).getTime(), DAYMS = 864e5;
 const dayLabel = (t) => "day " + Math.round((t - BASE) / DAYMS);
 const signed = (v, d = 0) => (v == null ? "—" : (v >= 0 ? "+" : "") + pct(v, d));
@@ -85,7 +85,7 @@ function forecast() {
     <span class="stat-chip"><small>cheapest</small>${pct(t.buy.p, 0)} through the sale (about ${pct(t.buy.ratio, 0)} of the opening price)</span>
     ${t.sell ? `<span class="stat-chip"><small>best to sell</small>${pct(t.sell.p - 1, 0)} of a sale length after it ends</span><span class="stat-chip stat-chip--good"><small>buy low, sell high, after 3% tax</small>${signed(t.edge, 0)}</span>` : ""}
     <span class="stat-chip"><small>grace window</small>${F.graceDays} days after the sale</span><span class="stat-chip"><small>learned from</small>${F.learnedFrom.length} finished crates</span></div>` : '<p class="small muted">Not enough finished crates to learn from yet.</p>';
-  const runCard = (r) => {
+  const runCard = window.__runCard = (r) => {
     const rows = r.items.slice(0, 12);
     const tag = chip(r.status, r.status === "on sale" ? "good" : r.status === "grace window" ? "warn" : "muted");
     const body = `<p class="small">Sale ${esc(dayText(r.start))} to ${esc(dayText(r.end))} (${r.lengthDays} days), grace window until ${esc(dayText(r.graceEnds))}. ${pct(Math.min(1, r.progress), 0)} of the sale has passed${r.progress > 1 ? ", " + Math.max(0, Math.round((r.progress - 1) * r.lengthDays)) + " day(s) into the grace window" : ""}.</p>` +
@@ -100,7 +100,7 @@ function forecast() {
       ], rows, sort: { key: "edge", dir: -1 }, empty: "No prices for this crate's items yet." }) + (r.items.length > 12 ? `<p class="small muted">${r.items.length - 12} more items.</p>` : "") : '<p class="small muted">No prices captured for this crate yet: scan its items from the Wiki Data page.</p>');
     return `<div class="sub-block"><h3>${esc(r.crate)}${r.period ? " · period " + esc(r.period) : ""} ${tag}</h3>${body}</div>`;
   };
-  return tile("Crate forecast", lead + '<div id="chart-phase"></div><p class="small muted">Median price of the crate items against how far through the sale they are (0% = first day, 100% = last sale day), inflation taken out. Each crate counts once per step. Every finished crate of 30 days or less teaches it, the Founder’s included. The cheapest day can be ahead of you or already behind you: each item says which.</p>' + F.live.map(runCard).join(""), { id: "sec-forecast" });
+  return tile("Crate forecast", lead + '<div id="chart-phase"></div><p class="small muted">Median price of the crate items against how far through the sale they are (0% = first day, 100% = last sale day), inflation taken out. Each crate counts once per step. Every finished crate of 30 days or less teaches it, the Founder’s included. The cheapest day can be ahead of you or already behind you: each item says which.</p>' + `<div class="seg" role="tablist" aria-label="Crate">${F.live.map((r, i) => `<button type="button" role="tab" class="seg__btn${i === UI.crate ? " is-active" : ""}" data-crate="${i}" aria-selected="${i === UI.crate}">${esc(r.crate.replace(" Mystery Fashion Crate", "").replace("Mystery Fashion Crate", "Mystery") + (r.period ? " " + r.period : ""))}</button>`).join("")}</div><div id="crate-card">${F.live[UI.crate] ? runCard(F.live[UI.crate]) : ""}</div>`, { id: "sec-forecast" });
 }
 function drawPhase() {
   const F = INF.forecast; if (!F) return; const curve = F.curves.all || [], x = (p) => BASE + p * 100 * DAYMS;
@@ -144,6 +144,7 @@ function page() {
   $("#page").innerHTML = `${inflation()}${forecast()}${holdings()}${tile("Data coverage and scanning", `<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
   drawInflation(); drawPhase(); drawItems();
   const p = $("#page");
+  p.addEventListener("click", (e) => { const c = e.target.closest("[data-crate]"); if (!c) return; UI.crate = Number(c.dataset.crate); const run = INF.forecast.live[UI.crate]; p.querySelectorAll("[data-crate]").forEach((b) => { const on = Number(b.dataset.crate) === UI.crate; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); }); $("#crate-card").innerHTML = window.__runCard(run); });
   p.addEventListener("click", (e) => { const m = e.target.closest("[data-mode]"); if (!m) return; UI.mode = m.dataset.mode; store("compass.mode", UI.mode); p.querySelectorAll("[data-mode]").forEach((b) => { const on = b.dataset.mode === UI.mode; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); }); drawInflation(); });
   bindSort($("#infl-table"), UI.sort.infl, drawInflation);
   bindSort($("#item-table"), UI.sort.items, drawItems);
