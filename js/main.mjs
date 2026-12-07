@@ -29,7 +29,7 @@ const PLAY = {
   thin: { label: "Thin", tone: "muted", how: "Too little data or too few sales to call." },
 };
 const BASKETS = [["all", "Total market", "Every item with a price history"], ["market", "Base inflation", "Items outside crates: steady supply. The fair measure."], ["scrolls", "Scrolls", "All scrolls"], ["crates", "Crate items", "Fashion from crates"], ["cratesSettled", "Crates after their sale", "7+ days after the sale ended"]];
-const MODES = [["baskets", "Baskets"], ["groups", "By item type"], ["runs", "Per crate"]];
+const MODES = [["baskets", "Whole market"], ["groups", "By item type"], ["runs", "Per crate"]];
 
 function inflation() {
   const b = INF.best;
