@@ -1,4 +1,4 @@
-// Market Compass: one page. Inflation (switchable tables), crate forecast, what to do with each item, then Math and logic at the bottom.
+// Market: one page. Inflation (switchable tables), crate forecast, what to do with each item, then Math and logic at the bottom.
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 import { initShell, loading } from "/shared/js/shell.mjs";
 import { hub } from "/shared/js/hub.mjs";
