@@ -10,7 +10,8 @@ import { compassMath } from "/formulas/math/compass.mjs";
 
 const $ = (s, r = document) => r.querySelector(s);
 const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
-let INF = null;
+let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per item name (worn, advice); TYPES: market per item type
+const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const UI = { crate: "all", mode: load("compass.mode", "baskets"), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
@@ -143,6 +144,8 @@ function holdings() {
     { key: "age", label: "Age", num: true, cell: (r) => (r.recent ? r.recent.ageDays + " d" : "—"), value: (r) => r.recent?.ageDays },
     { key: "perDay", label: "Sold a day", num: true, cell: (r) => (r.perDay == null ? "—" : fmt(r.perDay, 0)), value: (r) => r.perDay },
     { key: "nominal", label: "Since first price", num: true, title: "Shown for context only: it does not decide the call", cell: (r) => `<span class="muted">${signed(r.nominal, 0)}</span>`, value: (r) => r.nominal },
+    { key: "worn", label: "Worn", num: true, title: "Characters wearing it (ClassicRank): a worn copy can never be traded again", cell: (r) => { const x = INS.get(nk(r.name)); return x?.worn != null ? fmt(x.worn, 0) : "—"; }, value: (r) => INS.get(nk(r.name))?.worn ?? -1 },
+    { key: "advice", label: "Cash advice", title: "The hub's buy / hold / sell for Cash Shop items (30-day forecast in brackets)", cell: (r) => { const x = INS.get(nk(r.name)); return x ? `${esc(x.action)}<br><span class="muted small">${x.predict_pct == null ? "" : (x.predict_pct > 0 ? "+" : "") + x.predict_pct + "% in 30 d"}</span>` : "—"; }, value: (r) => INS.get(nk(r.name))?.score ?? -1 },
     { key: "score", label: "Score", num: true, cell: (r) => (r.score == null ? "—" : (r.score * 100).toFixed(2)), value: (r) => r.score },
   ];
   window.__cols = cols;
@@ -156,7 +159,8 @@ function holdings() {
 function drawItems() { const rows = filtered(); $("#item-table").innerHTML = `<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p>` + table({ columns: window.__cols, rows, sort: UI.sort.items, empty: "No item matches." }); }
 
 function page() {
-  $("#page").innerHTML = `${inflation()}${forecast()}${holdings()}${tile("Data coverage and scanning", `<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
+  const types = TYPES?.length ? tile("Market by item type", `<p class="small muted">Every listing and sale cozy.markets has seen. Volume = sold × usual price.</p>` + table({ columns: [{ key: "type", label: "Type" }, { key: "items", label: "Items", num: true }, { key: "sold", label: "Sold ever", num: true, cell: (r) => fmt(r.sold, 0) }, { key: "sell_through", label: "Sell-through", num: true, cell: (r) => (r.sell_through == null ? "—" : r.sell_through + "%") }, { key: "volume", label: "Volume", num: true, cell: (r) => meso(r.volume) }, { key: "volume_share", label: "Share", num: true, cell: (r) => r.volume_share + "%" }], rows: TYPES }), { id: "sec-types" }) : "";
+  $("#page").innerHTML = `${inflation()}${types}${forecast()}${holdings()}${tile("Data coverage and scanning", `<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
   drawInflation(); drawPhase(); drawItems();
   const p = $("#page");
   p.addEventListener("click", (e) => { const c = e.target.closest("[data-crate]"); if (!c) return; UI.crate = c.dataset.crate === "all" ? "all" : Number(c.dataset.crate); const run = INF.forecast.live[UI.crate]; p.querySelectorAll("[data-crate]").forEach((b) => { const on = (b.dataset.crate === "all" ? "all" : Number(b.dataset.crate)) === UI.crate; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); }); $("#crate-card").innerHTML = UI.crate === "all" ? window.__allCrates() : window.__runCard(run); });
@@ -174,6 +178,8 @@ async function main() {
   window.__appLoading = true;
   await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }] } });
   loading.step("Reading the market", 0.4);
+  try { const ci = await hub("/api/cash-insights", { ttl: 0 }); INS = new Map(ci.items.map((x) => [nk(x.name), x])); } catch { /* optional */ }
+  try { TYPES = (await hub("/api/market-by-type", { ttl: 0 })).types; } catch { /* optional */ }
   try { INF = await hub("/api/inflation", { ttl: 0 }); } catch (e) { status("The hub is off: " + e.message); loading.done(); return; }
   if (!INF || INF.error) { status(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
