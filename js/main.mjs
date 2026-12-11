@@ -47,7 +47,7 @@ function inflation() {
     <span class="stat-chip"><small>crate items a day</small>${INF.baskets.crates ? (INF.baskets.crates.perDay * 100).toFixed(2) + "%" : "n/a"}</span></div>
     <p class="small muted">${esc(b.why)}${b.contaminated ? " Careful: this basket includes post-sale price recovery." : ""} Base inflation is the deflator for everything below.</p>`;
   const seg = `<div class="filters"><div class="seg" role="group" aria-label="Show rows">${MODES.map(([k, l]) => `<button type="button" class="seg__btn${UI.kinds.includes(k) ? " is-active" : ""}" data-mode="${k}" aria-pressed="${UI.kinds.includes(k)}">${l}</button>`).join("")}</div><label class="field"><span class="field__label">Name</span><input id="f-iq" type="search" placeholder="type, crate or basket"></label></div>`;
-  return tile("Inflation", head + `<div id="infl-series" class="filters" role="group" aria-label="Lines in the chart"></div><div id="infl-chart"></div>` + seg + `<div id="infl-table"></div>`, { id: "sec-inflation" });
+  return tile("Inflation", head + `<div id="infl-series" class="series-toggles" role="group" aria-label="Lines in the chart"></div><div id="infl-chart"></div>` + seg + `<div id="infl-table"></div>`, { id: "sec-inflation" });
 }
 // every basket and every item type is a line you switch on and off (chips above the chart); the table below has its own filter
 const PAL = ["#5aa9ff", "#4cc38a", "#b48cff", "#ff9f43", "#ff7a7a", "#f2c94c", "#2ec4b6", "#e76fda", "#9bc53d", "#ff5c8a", "#7ad3ff", "#c0a36e", "#8d99ae", "#06d6a0", "#ef476f"];
@@ -58,7 +58,7 @@ function seriesList() {
 }
 function drawChart() {
   const all = seriesList(), on = new Set(UI.series);
-  $("#infl-series").innerHTML = all.map((x) => `<button type="button" class="chip chip--toggle" data-series="${esc(x.key)}" aria-pressed="${on.has(x.key)}" style="--chip-dot:${x.color}"><span class="dot" style="background:${x.color}"></span>${esc(x.name)}</button>`).join("") + `<button type="button" class="btn btn--sm btn--ghost" data-series-all="1">All</button><button type="button" class="btn btn--sm btn--ghost" data-series-none="1">None</button>`;
+  $("#infl-series").innerHTML = all.map((x) => `<button type="button" class="chip-toggle btn--sm" data-series="${esc(x.key)}" aria-pressed="${on.has(x.key)}" style="--series:${x.color}" title="${on.has(x.key) ? "Shown: click to hide" : "Hidden: click to show"}">${esc(x.name)}</button>`).join("") + `<button type="button" class="btn btn--sm btn--ghost" data-series-all="1">All</button><button type="button" class="btn btn--sm btn--ghost" data-series-none="1">None</button>`;
   const series = all.filter((x) => on.has(x.key)).map((x) => ({ key: x.key, name: x.name, color: x.color, points: x.days.map((d) => ({ t: Date.parse(d.t + "T12:00:00Z"), y: d.index, note: d.n + " items" })) }));
   renderSeriesChart($("#infl-chart"), series, { dense: true, thin: true, unit: "x", digits: 3, empty: "Switch a line on above." });
 }
