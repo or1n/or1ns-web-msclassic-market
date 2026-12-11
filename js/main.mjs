@@ -1,5 +1,6 @@
 // Market: one page. Inflation (one table, kinds of rows selectable), crate forecast, what to do with each item, then Math and logic at the bottom.
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
+import { priceRangeHtml, bindPriceRange } from "/shared/js/price-range.mjs";
 import "/shared/js/central-store.mjs?app=market-compass&prefix=compass.";
 import { initShell, loading } from "/shared/js/shell.mjs";
 import { hub } from "/shared/js/hub.mjs";
@@ -14,7 +15,7 @@ let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per i
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-const UI = { series: load("compass.series", ["market", "all", "crates"]), price: load("compass.price", { lo: 0, hi: 0 }), crate: "all", kinds: load("compass.kinds", ["baskets", "groups", "runs"]), iq: "", minGain: load("compass.minGain", { mesos: 0, pct: 0 }), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
+const UI = { series: load("compass.series", ["market", "all", "crates"]), price: load("compass.price", { lo: 0, hi: 0 }), fcPrice: load("compass.fcPrice", { lo: 0, hi: 0 }), crate: "all", kinds: load("compass.kinds", ["baskets", "groups", "runs"]), iq: "", minGain: load("compass.minGain", { mesos: 0, pct: 0 }), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
 const BASE = new Date(2026, 0, 1).getTime(), DAYMS = 864e5;
 const dayLabel = (t) => "day " + Math.round((t - BASE) / DAYMS);
 const signed = (v, d = 0) => (v == null ? "—" : (v >= 0 ? "+" : "") + pct(v, d));
@@ -103,7 +104,7 @@ function forecast() {
     { key: "sold", label: "Sold / worn", num: true, title: "Sold a day; characters wearing it (ClassicRank); burn = worn ÷ (worn + listed)", cell: (i) => { const x = INS.get(nk(i.name)); return `${i.perDay == null ? "—" : fmt(i.perDay, 1) + "/d"}<br><small class="muted">${x?.worn != null ? fmt(x.worn, 0) + " worn" : "—"}${i.facts?.burn ? " · " + pct(i.facts.burn, 0) + " burn" : ""}</small>`; }, value: (i) => i.perDay },
     { key: "sure", label: "Sure", num: true, title: "Can you sell near the peak (sales a day), and the share of look-alikes that rose", cell: (i) => `${i.sure == null ? "—" : pct(i.sure, 0)}${i.analog ? `<br><small class="muted">${pct(i.analog.up, 0)} rose</small>` : ""}`, value: (i) => i.sure },
   ];
-  const keep = (i) => bigEnough(i.gain, i.edge);
+  const keep = (i) => bigEnough(i.gain, i.edge) && (!UI.fcPrice.lo || (i.price ?? 0) >= UI.fcPrice.lo) && (!UI.fcPrice.hi || (i.price ?? Infinity) <= UI.fcPrice.hi);
   // every crate's items in ONE table you can sort by anything (cheapest day, gain, price, crate...)
   window.__allCrates = () => {
     const rows = F.live.filter((r) => r.learnable).flatMap((r) => r.items.map((i) => ({ ...i, crate: r.crate.replace(" Mystery Fashion Crate", "").replace("Mystery Fashion Crate", "Mystery") + (r.period ? " " + r.period : ""), status: r.status })));
@@ -116,14 +117,16 @@ function forecast() {
       (!r.learnable ? `<p class="small muted">This crate runs far longer than any finished one, so there is nothing like it to learn timing from. Watch the Per crate table above.</p>` : rows.length ? table({ columns: crateCols(false), rows, sort: UI.sort.fc, empty: "No prices for this crate's items yet.", fit: true }) + (all.length > 12 ? `<p class="small muted">${all.length - 12} more items.</p>` : "") : r.items.length ? '<p class="small muted">No item of this crate gains that much.</p>' : '<p class="small muted">No prices captured for this crate yet: scan its items from the Wiki Data page.</p>');
     return `<div class="sub-block"><h3>${esc(r.crate)}${r.period ? " · period " + esc(r.period) : ""} ${tag}</h3>${body}</div>`;
   };
-  return tile("Crate forecast", lead + '<div id="chart-phase"></div><p class="small muted">Median price of the crate items against how far through the sale they are (0% = first day, 100% = last sale day), inflation taken out. Each crate counts once per step. Every finished crate of 30 days or less teaches it, the Founder’s included. The cheapest day can be ahead of you or already behind you: each item says which.</p>' + `<div class="seg" role="tablist" aria-label="Crate"><button type="button" role="tab" class="seg__btn${UI.crate === "all" ? " is-active" : ""}" data-crate="all" aria-selected="${UI.crate === "all"}">All crates</button>${F.live.map((r, i) => `<button type="button" role="tab" class="seg__btn${i === UI.crate ? " is-active" : ""}" data-crate="${i}" aria-selected="${i === UI.crate}">${esc(r.crate.replace(" Mystery Fashion Crate", "").replace("Mystery Fashion Crate", "Mystery") + (r.period ? " " + r.period : ""))}</button>`).join("")}</div>${gainFields("fc-gain")}<div id="crate-card">${UI.crate === "all" ? window.__allCrates() : F.live[UI.crate] ? runCard(F.live[UI.crate]) : ""}</div>`, { id: "sec-forecast" });
+  return tile("Crate forecast", lead + '<div id="chart-phase"></div><p class="small muted">Median price of the crate items against how far through the sale they are (0% = first day, 100% = last sale day), inflation taken out. Each crate counts once per step. Every finished crate of 30 days or less teaches it, the Founder’s included. The cheapest day can be ahead of you or already behind you: each item says which.</p>' + `<div class="seg" role="tablist" aria-label="Crate"><button type="button" role="tab" class="seg__btn${UI.crate === "all" ? " is-active" : ""}" data-crate="all" aria-selected="${UI.crate === "all"}">All crates</button>${F.live.map((r, i) => `<button type="button" role="tab" class="seg__btn${i === UI.crate ? " is-active" : ""}" data-crate="${i}" aria-selected="${i === UI.crate}">${esc(r.crate.replace(" Mystery Fashion Crate", "").replace("Mystery Fashion Crate", "Mystery") + (r.period ? " " + r.period : ""))}</button>`).join("")}</div>${gainFields("fc-gain")}${priceRangeHtml("pr-fc")}<div id="crate-card">${UI.crate === "all" ? window.__allCrates() : F.live[UI.crate] ? runCard(F.live[UI.crate]) : ""}</div>`, { id: "sec-forecast" });
 }
 function drawPhase() {
   const F = INF.forecast; if (!F) return; const curve = F.curves.all || [], x = (p) => BASE + p * 100 * DAYMS;
   renderSeriesChart($("#chart-phase"), [{ key: "mid", name: "Typical item", color: "#4cc38a", points: curve.map((c) => ({ t: x(c.p), y: c.ratio, note: c.runs + " crates" })) }, { key: "lo", name: "Lowest crate", color: "#5aa9ff", cls: "is-dashed", points: curve.map((c) => ({ t: x(c.p), y: c.lo })) }, { key: "hi", name: "Highest crate", color: "#ff7a7a", cls: "is-dashed", points: curve.map((c) => ({ t: x(c.p), y: c.hi })) }], { dense: true, thin: true, unit: "x", digits: 2, xLabel: (tt) => pct((tt - BASE) / DAYMS / 100, 0), empty: "Not enough finished crates yet." });
 }
 
-const filtered = () => INF.items.filter((r) => { const f = UI.filter; return bigEnough(r.gain30, r.gain30Pct) && (!UI.price.lo || r.price >= UI.price.lo) && (!UI.price.hi || r.price <= UI.price.hi) && (!f.call || r.call30?.call === f.call) && (!f.group || r.group === f.group) && (!f.play || r.play === f.play) && (!f.q || r.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.minSold || (r.perDay ?? 0) >= f.minSold); });
+const filtered = () => INF.items.filter((r) => { const f = UI.filter; return bigEnough(r.gain30, r.gain30Pct) && (!UI.price.lo || r.price >= UI.price.lo) && (!UI.price.hi || r.price <= UI.price.hi) && (!f.call || r.call30?.call === f.call) && (!f.group || r.group === f.group) && (!f.play || r.play === f.play) && (!f.q || r.name.toLowerCase().includes(f.q.toLowerCase())) && (!f.minSold || (r.perDay ?? 0) >= f.minSold)
+  && (f.minGrow == null || f.minGrow === "" || (r.rate?.day ?? -Infinity) * 100 >= Number(f.minGrow)) && (f.minG30 == null || f.minG30 === "" || (r.gain30Pct ?? -Infinity) * 100 >= Number(f.minG30))
+  && (f.minUp == null || f.minUp === "" || (r.analog?.up ?? -1) * 100 >= Number(f.minUp)) && (!f.live || r.sources?.includes("listed")); });
 function holdings() {
   const groups = [...new Set(INF.items.map((r) => r.group))].sort(), counts = Object.fromEntries(Object.keys(PLAY).map((k) => [k, INF.items.filter((r) => r.play === k).length]));
   const top = (k, n = 5) => INF.items.filter((r) => r.play === k).sort((a, b) => (b.score ?? -9) - (a.score ?? -9)).slice(0, n);
@@ -156,20 +159,21 @@ function holdings() {
       <label class="field"><span class="field__label">Name</span><input id="f-q" type="search" value="${esc(UI.filter.q)}" placeholder="search"></label>
       <label class="field"><span class="field__label">30-day call</span><select id="f-call"><option value="">All</option>${["buy", "hold", "sell"].map((k) => `<option${UI.filter.call === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
       <label class="field"><span class="field__label">Sold a day at least</span><input id="f-sold" type="number" min="0" step="1" value="${UI.filter.minSold}"></label></div>
-    <div class="filters price-range"><span class="field__label">Price range: <output id="pr-out"></output></span><input id="pr-lo" class="range" type="range" min="0" max="100" step="1" aria-label="Lowest price"><input id="pr-hi" class="range" type="range" min="0" max="100" step="1" aria-label="Highest price"></div>
+      <div class="filters"><label class="field"><span class="field__label">Growth a day at least (%)</span><input id="f-grow" type="number" step="0.1" value="${UI.filter.minGrow ?? ""}" placeholder="any"></label>
+      <label class="field"><span class="field__label">30-day gain at least (%)</span><input id="f-g30" type="number" step="1" value="${UI.filter.minG30 ?? ""}" placeholder="any"></label>
+      <label class="field"><span class="field__label">Look-alikes that rose at least (%)</span><input id="f-up" type="number" min="0" max="100" step="5" value="${UI.filter.minUp ?? ""}" placeholder="any"></label>
+      <label class="field field--check"><input id="f-live" type="checkbox"${UI.filter.live ? " checked" : ""}> Only items with a current price</label></div>
+    ${priceRangeHtml("pr-items")}
     ${gainFields("it-gain")}<div id="item-table"></div>`, { id: "sec-items" });
 }
 function drawItems() { const rows = filtered(); $("#item-table").innerHTML = `<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p>` + table({ columns: window.__cols, rows, sort: UI.sort.items, empty: "No item matches.", fit: true }); }
 // price range on a log scale (1K to 1B): two sliders, the left end is "any" and the right end is "no limit"
-const PR = (v) => (v <= 0 ? 0 : v >= 100 ? 0 : Math.round(Math.pow(10, 3 + (v / 100) * 6)));
-const PRinv = (m, d) => (!m ? d : Math.max(0, Math.min(100, ((Math.log10(m) - 3) / 6) * 100)));
+const redrawCrates = () => { const c = $("#crate-card"); if (c) c.innerHTML = UI.crate === "all" ? window.__allCrates() : window.__runCard(INF.forecast.live[UI.crate]); };
 function bindPrice() {
-  const lo = $("#pr-lo"), hi = $("#pr-hi"), out = $("#pr-out"); if (!lo) return;
-  lo.value = PRinv(UI.price.lo, 0); hi.value = PRinv(UI.price.hi, 100);
-  const show = () => { out.textContent = `${UI.price.lo ? meso(UI.price.lo) : "any"} to ${UI.price.hi ? meso(UI.price.hi) : "no limit"}`; };
-  const read = () => { let a = Number(lo.value), b = Number(hi.value); if (a > b) [a, b] = [b, a]; UI.price = { lo: PR(a), hi: b >= 100 ? 0 : PR(b) }; show(); };
-  lo.oninput = hi.oninput = read; lo.onchange = hi.onchange = () => { read(); store("compass.price", UI.price); drawItems(); };
-  show();
+  bindPriceRange($("#pr-items"), UI.price, null, (v) => { UI.price = v; store("compass.price", UI.price); drawItems(); });
+  bindPriceRange($("#pr-fc"), UI.fcPrice, null, (v) => { UI.fcPrice = v; store("compass.fcPrice", UI.fcPrice); redrawCrates(); });
+  for (const [id, k, num] of [["f-grow", "minGrow", 1], ["f-g30", "minG30", 1], ["f-up", "minUp", 1]]) $("#" + id)?.addEventListener("change", (e) => { UI.filter[k] = e.target.value === "" ? "" : Number(e.target.value); store("compass.filter", UI.filter); drawItems(); });
+  $("#f-live")?.addEventListener("change", (e) => { UI.filter.live = e.target.checked; store("compass.filter", UI.filter); drawItems(); });
 }
 
 function page() {
