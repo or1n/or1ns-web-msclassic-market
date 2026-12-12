@@ -1,7 +1,7 @@
 // Market: one page. Inflation (one table, kinds of rows selectable), crate forecast, what to do with each item, then Math and logic at the bottom.
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 import { priceRangeHtml, bindPriceRange } from "/shared/js/price-range.mjs";
-import "/shared/js/central-store.mjs?app=market-compass&prefix=compass.";
+import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
 import { hub } from "/shared/js/hub.mjs";
 import { esc, fmt, meso, pct, tile, chip, table, bindSort } from "/shared/js/bento.mjs";
