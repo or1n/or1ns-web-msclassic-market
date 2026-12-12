@@ -18,3 +18,16 @@ Served by the hub at `http://127.0.0.1:8770/compass/`. One page, top to bottom:
 4. **Math and logic** at the bottom: the equations with live values, from `hub/formulas/math/compass.mjs`.
 
 Data: one merged price series per item (`hub/lib/market-inflation.mjs`: cozy.markets and meso.watch for the latest days, then sales, meowdb for the long history; the same day is never counted twice). Maths: `hub/formulas/inflation.mjs` (tests next to it). What the hub holds and the scan tools are on the Wiki's Data page (`/hub/data.html`).
+
+## Run
+Part of the MSClassic hub: start it with `apps/hub/Start MSClassic Hub.cmd` (or the MSClassic tray), then open http://127.0.0.1:8770/compass/. There is no server of its own.
+
+## Files
+- `index.html`, `js/main.mjs` (the page, drawn with lit-html through `/shared/js/view.mjs`), `css/`.
+- Answers come from the hub (`/api/cash-insights`, `/api/inflation`, …). The maths stays on the hub side in `hub/formulas/`.
+
+## Tests
+`node scripts/test-all.mjs` from `web-apps` (the inflation and forecast maths are tested next to `hub/formulas/inflation.mjs`).
+
+## Security
+Read-only page: it changes nothing on the hub. See `SECURITY.md` in the umbrella repo.
