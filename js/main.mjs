@@ -4,7 +4,9 @@
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
-import { hub } from "/shared/js/hub.mjs";
+import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
+// the game client's icon for each cash item (by name), shown next to the names in the lists
+let GAMEICON = new Map();
 import { fmt, meso, pct, bindSort } from "/shared/js/bento.mjs";
 import { html, nothing, live, draw } from "/shared/js/view.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
@@ -159,7 +161,7 @@ const ITEM_COLS = [
 function holdings() {
   const groups = [...new Set(INF.items.map((r) => r.group))].sort(), counts = Object.fromEntries(Object.keys(PLAY).map((k) => [k, INF.items.filter((r) => r.play === k).length]));
   const top = (k, n = 5) => INF.items.filter((r) => r.play === k).sort((a, b) => (b.score ?? -9) - (a.score ?? -9)).slice(0, n);
-  const li = (rows, f) => html`<ul class="small">${rows.length ? rows.map((r) => html`<li>${r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`}</ul>`;
+  const li = (rows, f) => html`<ul class="small">${rows.length ? rows.map((r) => html`<li>${GAMEICON.get(nk(r.name)) ? html`<img class="item-icon" src=${GAMEICON.get(nk(r.name))} alt="" width="20" height="20" loading="lazy"> ` : ""}${r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`}</ul>`;
   const rec = (r) => (r.recent?.perDay == null ? "" : signed(r.recent.perDay, 1) + " a day");
   const card = (k, n, f) => html`<div class="play-card" data-play=${k} tabindex="0" role="button" title="Show these in the table below"><h3>${chip(PLAY[k].label, PLAY[k].tone)} ${counts[k]}</h3><p class="small muted">${PLAY[k].how}</p>${li(top(k, n), f)}</div>`;
   const cards = html`<div class="plays">
@@ -226,10 +228,11 @@ function page() {
 
 async function main() {
   window.__appLoading = true;
-  await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }] } });
+  await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }, { ...GAME_SOURCE, used: "Cash item icons. " + GAME_SOURCE.used }] } });
   loading.step("Reading the market", 0.4);
   try { const ci = await hub("/api/cash-insights", { ttl: 0 }); INS = new Map(ci.items.map((x) => [nk(x.name), x])); } catch { /* optional */ }
   try { TYPES = (await hub("/api/market-by-type", { ttl: 0 })).types; } catch { /* optional */ }
+  try { GAMEICON = new Map((await hubGameItems({ cash: 1, full: 0 })).filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)])); } catch { /* hub without game data */ }
   try { INF = await hub("/api/inflation", { ttl: 0 }); } catch (e) { status("The hub is off: " + e.message); loading.done(); return; }
   if (!INF || INF.error) { status(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
