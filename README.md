@@ -27,7 +27,7 @@ Part of the MSClassic hub: start it with `apps/hub/Start MSClassic Hub.cmd` (or 
 - Answers come from the hub (`/api/cash-insights`, `/api/inflation`, …). The maths stays on the hub side in `hub/formulas/`.
 
 ## Tests
-`node scripts/test-all.mjs` from `web-apps` (the inflation and forecast maths are tested next to `hub/formulas/inflation.mjs`).
+`node scripts/check.mjs` from `web-apps` (the inflation and forecast maths are tested next to `hub/formulas/inflation.mjs`).
 
 ## Security
 Read-only page: it changes nothing on the hub. See `SECURITY.md` in the umbrella repo.
