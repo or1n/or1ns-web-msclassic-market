@@ -10,6 +10,7 @@ let GAMEICON = new Map();
 import { fmt, meso, pct, bindSort } from "/shared/js/bento.mjs";
 import { html, nothing, live, draw } from "/shared/js/view.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
+import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
 import { renderSeriesChart } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
@@ -17,6 +18,7 @@ import { compassMath } from "/formulas/math/compass.mjs";
 
 const $ = (s, r = document) => r.querySelector(s);
 const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
+const showError = (message) => { const host = $("#page"); if (host) draw(errorBanner({ message, onRetry: () => location.reload() }), host); };
 let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per item name (worn, advice); TYPES: market per item type
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } };
@@ -128,7 +130,7 @@ function drawCrates() {
   draw(UI.crate === "all" ? allCrates() : runCard(INF.forecast.live[UI.crate]), host);
 }
 function forecast() {
-  const F = INF.forecast; if (!F) return tile("Crate forecast", html`<p class="empty">No forecast yet.</p>`);
+  const F = INF.forecast; if (!F) return tile("Crate forecast", emptyState({ kind: "none", what: "forecast" }));
   const t = F.timing.all;
   const lead = t ? html`<div class="stat-chips">
     <span class="stat-chip"><small>cheapest</small>${pct(t.buy.p, 0)} through the sale (about ${pct(t.buy.ratio, 0)} of the opening price)</span>
@@ -233,8 +235,8 @@ async function main() {
   try { const ci = await hub("/api/cash-insights", { ttl: 0 }); INS = new Map(ci.items.map((x) => [nk(x.name), x])); } catch { /* optional */ }
   try { TYPES = (await hub("/api/market-by-type", { ttl: 0 })).types; } catch { /* optional */ }
   try { GAMEICON = new Map((await hubGameItems({ cash: 1, full: 0 })).filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)])); } catch { /* hub without game data */ }
-  try { INF = await hub("/api/inflation", { ttl: 0 }); } catch (e) { status("The hub is off: " + e.message); loading.done(); return; }
-  if (!INF || INF.error) { status(INF?.error || "No data yet."); loading.done(); return; }
+  try { INF = await hub("/api/inflation", { ttl: 0 }); } catch (e) { status("The hub is off: " + e.message); showError("The hub is off: " + e.message); loading.done(); return; }
+  if (!INF || INF.error) { status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   page();
   addMathPanel({ render: () => compassMath(INF) });
