@@ -16,6 +16,7 @@ import { renderSeriesChart } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
 import { compassMath } from "/formulas/math/compass.mjs";
 
+/** @param {string} s @param {ParentNode} [r] @returns {any} */
 const $ = (s, r = document) => r.querySelector(s);
 const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
 const showError = (message) => { const host = $("#page"); if (host) draw(errorBanner({ message, onRetry: () => location.reload() }), host); };
@@ -193,8 +194,8 @@ function drawItems() {
 function bindPrice() {
   bindPriceRange($("#pr-items"), UI.price, null, (v) => { UI.price = v; store("compass.price", UI.price); drawItems(); });
   bindPriceRange($("#pr-fc"), UI.fcPrice, null, (v) => { UI.fcPrice = v; store("compass.fcPrice", UI.fcPrice); drawCrates(); });
-  for (const [id, k] of [["f-grow", "minGrow"], ["f-g30", "minG30"], ["f-up", "minUp"]]) $("#" + id)?.addEventListener("change", (e) => { UI.filter[k] = e.target.value === "" ? "" : Number(e.target.value); store("compass.filter", UI.filter); drawItems(); });
-  $("#f-live")?.addEventListener("change", (e) => { UI.filter.live = e.target.checked; store("compass.filter", UI.filter); drawItems(); });
+  for (const [id, k] of [["f-grow", "minGrow"], ["f-g30", "minG30"], ["f-up", "minUp"]]) $("#" + id)?.addEventListener("change", (e) => { UI.filter[k] = /** @type {any} */ (e.target).value === "" ? "" : Number(/** @type {any} */ (e.target).value); store("compass.filter", UI.filter); drawItems(); });
+  $("#f-live")?.addEventListener("change", (e) => { UI.filter.live = /** @type {any} */ (e.target).checked; store("compass.filter", UI.filter); drawItems(); });
 }
 
 const TYPE_COLS = [{ key: "type", label: "Type" }, { key: "items", label: "Items", num: true }, { key: "sold", label: "Sold ever", num: true, cell: (r) => fmt(r.sold, 0) }, { key: "sell_through", label: "Sell-through", num: true, cell: (r) => (r.sell_through == null ? "—" : r.sell_through + "%") }, { key: "volume", label: "Volume", num: true, cell: (r) => meso(r.volume) }, { key: "volume_share", label: "Share", num: true, cell: (r) => r.volume_share + "%" }];
@@ -206,30 +207,30 @@ function page() {
   draw(frame(), p);
   drawInflation(); drawPhase(); drawCrates(); drawItems();
   p.addEventListener("click", (e) => {
-    const c = e.target.closest("[data-crate]");
+    const c = /** @type {any} */ (e.target).closest("[data-crate]");
     if (c) { UI.crate = c.dataset.crate === "all" ? "all" : Number(c.dataset.crate); drawCrates(); return; }
-    const m = e.target.closest("[data-mode]");
+    const m = /** @type {any} */ (e.target).closest("[data-mode]");
     if (m) { const k = m.dataset.mode; UI.kinds = UI.kinds.includes(k) ? UI.kinds.filter((x) => x !== k) : [...UI.kinds, k]; store("compass.kinds", UI.kinds); drawInflation(); return; }
-    const pl = e.target.closest("[data-play]");
+    const pl = /** @type {any} */ (e.target).closest("[data-play]");
     if (pl) { UI.filter.play = pl.dataset.play; store("compass.filter", UI.filter); $("#f-play").value = UI.filter.play; drawItems(); $("#sec-items").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    const t = e.target.closest("[data-series], [data-series-all], [data-series-none]");
+    const t = /** @type {any} */ (e.target).closest("[data-series], [data-series-all], [data-series-none]");
     if (t && !t.closest("#infl-chart")) { if (t.dataset.seriesAll) UI.series = seriesList().map((x) => x.key); else if (t.dataset.seriesNone) UI.series = []; else { const k = t.dataset.series; UI.series = UI.series.includes(k) ? UI.series.filter((x) => x !== k) : [...UI.series, k]; } store("compass.series", UI.series); drawChart(); }
   });
-  p.addEventListener("keydown", (e) => { const pl = e.target.closest?.("[data-play]"); if (pl && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pl.click(); } });
+  p.addEventListener("keydown", (e) => { const pl = /** @type {any} */ (e.target).closest?.("[data-play]"); if (pl && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pl.click(); } });
   bindSort($("#crate-card"), UI.sort.fc, drawCrates);
-  $("#f-iq").oninput = (e) => { UI.iq = e.target.value; drawInflation(); };
-  p.addEventListener("change", (e) => { const g = e.target.closest("[data-mingain]"); if (!g) return; UI.minGain[g.dataset.mingain] = Math.max(0, Number(g.value) || 0); store("compass.minGain", UI.minGain); p.querySelectorAll(`[data-mingain="${g.dataset.mingain}"]`).forEach((x) => { if (x !== g) x.value = g.value; }); drawItems(); drawCrates(); });
+  $("#f-iq").oninput = (e) => { UI.iq = /** @type {any} */ (e.target).value; drawInflation(); };
+  p.addEventListener("change", (e) => { const g = /** @type {any} */ (e.target).closest("[data-mingain]"); if (!g) return; UI.minGain[g.dataset.mingain] = Math.max(0, Number(g.value) || 0); store("compass.minGain", UI.minGain); p.querySelectorAll(`[data-mingain="${g.dataset.mingain}"]`).forEach((x) => { if (x !== g) x.value = g.value; }); drawItems(); drawCrates(); });
   bindSort($("#infl-table"), UI.sort.infl, drawInflation);
   bindSort($("#item-table"), UI.sort.items, drawItems);
   if ($("#type-table")) bindSort($("#type-table"), typeSort, () => draw(tableView({ columns: TYPE_COLS, rows: TYPES, sort: typeSort }), $("#type-table")));
   const set = (k, v) => { UI.filter[k] = v; store("compass.filter", UI.filter); drawItems(); };
-  $("#f-group").onchange = (e) => set("group", e.target.value); $("#f-play").onchange = (e) => set("play", e.target.value);
-  $("#f-call").onchange = (e) => set("call", e.target.value); bindPrice();
-  $("#f-q").oninput = (e) => set("q", e.target.value); $("#f-sold").onchange = (e) => set("minSold", Number(e.target.value) || 0);
+  $("#f-group").onchange = (e) => set("group", /** @type {any} */ (e.target).value); $("#f-play").onchange = (e) => set("play", /** @type {any} */ (e.target).value);
+  $("#f-call").onchange = (e) => set("call", /** @type {any} */ (e.target).value); bindPrice();
+  $("#f-q").oninput = (e) => set("q", /** @type {any} */ (e.target).value); $("#f-sold").onchange = (e) => set("minSold", Number(/** @type {any} */ (e.target).value) || 0);
 }
 
 async function main() {
-  window.__appLoading = true;
+  /** @type {any} */ (window).__appLoading = true;
   await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }, { ...GAME_SOURCE, used: "Cash item icons. " + GAME_SOURCE.used }] } });
   loading.step("Reading the market", 0.4);
   try { const ci = await hub("/api/cash-insights", { ttl: 0 }); INS = new Map(ci.items.map((x) => [nk(x.name), x])); } catch { /* optional */ }
