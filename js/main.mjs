@@ -4,6 +4,7 @@
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
+import { startLoad } from "/shared/js/loader.mjs";
 import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 // the game client's icon for each cash item (by name), shown next to the names in the lists
 let GAMEICON = new Map();
@@ -233,14 +234,30 @@ async function main() {
   /** @type {any} */ (window).__appLoading = true;
   await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }, { ...GAME_SOURCE, used: "Cash item icons. " + GAME_SOURCE.used }] } });
   loading.step("Reading the market", 0.4);
-  try { const ci = await hub("/api/cash-insights", { ttl: 0 }); INS = new Map(ci.items.map((x) => [nk(x.name), x])); } catch { /* optional */ }
-  try { TYPES = (await hub("/api/market-by-type", { ttl: 0 })).types; } catch { /* optional */ }
-  try { GAMEICON = new Map((await hubGameItems({ cash: 1, full: 0 })).filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)])); } catch { /* hub without game data */ }
-  try { INF = await hub("/api/inflation", { ttl: 0 }); } catch (e) { status("The hub is off: " + e.message); showError("The hub is off: " + e.message); loading.done(); return; }
-  if (!INF || INF.error) { status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
+  // first paint needs the inflation table and the market-by-type tile; cash insights and game icons arrive after it
+  const load = startLoad({ label: "Starting Market" });
+  let got = 0; const need = 2;
+  const seen = (what) => { got++; load.step("Read " + what + " (" + got + " of " + need + " requests)", got, need); };
+  load.step("Asking the hub for inflation and market types", 0, need);
+  const pInf = hub("/api/inflation", { ttl: 0 }).then((v) => { seen("inflation"); return v; });
+  const pTypes = hub("/api/market-by-type", { ttl: 0 }).then((v) => { seen("market by type"); return v; }).catch(() => null);
+  const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
+  const pIcons = hubGameItems({ cash: 1, full: 0 }).catch(() => null);
+  try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off: " + e.message); loading.done(); return; }
+  { const t = await pTypes; if (t) TYPES = t.types; }
+  if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   page();
   addMathPanel({ render: () => compassMath(INF) });
   setTimeout(() => loading.done(), 80);
+  load.done();
+  // not needed for the first screen: fill in worn counts and icons when they arrive, then redraw only the tables that use them
+  status("Loading worn counts and icons…");
+  Promise.all([pIns, pIcons]).then(([ci, gi]) => {
+    if (ci?.items) INS = new Map(ci.items.map((x) => [nk(x.name), x]));
+    if (gi) GAMEICON = new Map(gi.filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)]));
+    drawInflation(); drawCrates(); drawItems();
+    status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
+  }).catch(() => status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`));
 }
 main().catch((e) => { loading.done(); console.error(e); status("Error: " + e.message); });
