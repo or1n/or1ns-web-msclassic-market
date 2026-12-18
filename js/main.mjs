@@ -4,7 +4,6 @@
 import { keepPosition } from "/shared/js/keep-position.mjs";
 import { appPrefs } from "/shared/js/app-prefs.mjs";
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
-import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
@@ -27,13 +26,13 @@ let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per i
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 // every "compass.*" setting is one hub document per profile (lib/prefs-doc.mjs); localStorage stays the instant first paint and the offline copy
 const mirror = appPrefs({
-  app: "market",
+  app: "market", onStatus: (_s, t) => { try { status(t); } catch { /* page not ready */ } },
   readLocal: () => { try { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("compass.")) o[k] = JSON.parse(localStorage.getItem(k)); } return Object.keys(o).length ? o : null; } catch { return null; } },
   writeLocal: (doc) => { try { for (const [k, v] of Object.entries(doc)) if (k.startsWith("compass.")) localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } },
 });
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } mirror.save(); };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-const UI = { series: load("compass.series", ["market", "all", "crates"]), price: load("compass.price", { lo: 0, hi: 0 }), fcPrice: load("compass.fcPrice", { lo: 0, hi: 0 }), crate: "all", kinds: load("compass.kinds", ["baskets", "groups", "runs"]), iq: "", minGain: load("compass.minGain", { mesos: 0, pct: 0 }), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
+const UI = { series: load("compass.series", ["market", "all", "crates"]), price: load("compass.price", { lo: 0, hi: 0 }), fcPrice: load("compass.fcPrice", { lo: 0, hi: 0 }), crate: /** @type {number | "all"} */ ("all"), kinds: load("compass.kinds", ["baskets", "groups", "runs"]), iq: "", minGain: load("compass.minGain", { mesos: 0, pct: 0 }), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
 const BASE = new Date(2026, 0, 1).getTime(), DAYMS = 864e5;
 const signed = (v, d = 0) => (v == null ? "—" : (v >= 0 ? "+" : "") + pct(v, d));
 const tone = (v) => (v == null ? "" : v >= 0 ? "pos" : "neg");
