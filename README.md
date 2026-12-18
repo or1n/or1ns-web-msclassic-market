@@ -33,3 +33,7 @@ Part of the MSClassic hub: start it with `apps/hub/Start MSClassic Hub.cmd` (or 
 
 ## Security
 Read-only page: it changes nothing on the hub. See `SECURITY.md` in the umbrella repo.
+
+## Staying in place
+
+Edits (add, change, remove, reload) are wrapped in `keepPosition` from `shared/js/keep-position.mjs`, so the row or box you worked on stays at the same spot in the window: no scroll jump, focus and caret kept. See `shared/UI-DATABASE.md`.

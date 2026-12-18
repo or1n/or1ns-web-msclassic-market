@@ -1,6 +1,7 @@
 // Market: one page. Inflation (one table, kinds of rows selectable), crate forecast, what to do with each item, then Math and logic at the bottom.
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 // Drawn with lit-html: the page frame once, then each live part (series chips, inflation table, crate card, item table) in its own container.
+import { keepPosition } from "/shared/js/keep-position.mjs";
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
@@ -126,7 +127,8 @@ function runCard(r) {
   return html`<div class="sub-block"><h3>${r.crate}${r.period ? " · period " + r.period : ""} ${statusChip(r.status)}</h3>
     <p class="small">Sale ${dayText(r.start)} to ${dayText(r.end)} (${r.lengthDays} days), grace window until ${dayText(r.graceEnds)}. ${pct(Math.min(1, r.progress), 0)} of the sale has passed${r.progress > 1 ? ", " + Math.max(0, Math.round((r.progress - 1) * r.lengthDays)) + " day(s) into the grace window" : ""}.</p>${body}</div>`;
 }
-function drawCrates() {
+function drawCrates() { return keepPosition(document.body, drawCratesNow); }
+function drawCratesNow() {
   const host = $("#crate-card"); if (!host || !INF.forecast) return;
   draw(html`${[{ k: "all", label: "All crates" }, ...INF.forecast.live.map((r, i) => ({ k: i, label: shortCrate(r) }))].map(({ k, label }) => html`<button type="button" role="tab" class=${`seg__btn${k === UI.crate ? " is-active" : ""}`} data-crate=${k} aria-selected=${String(k === UI.crate)}>${label}</button>`)}`, $("#crate-tabs"));
   draw(UI.crate === "all" ? allCrates() : runCard(INF.forecast.live[UI.crate]), host);
@@ -188,7 +190,8 @@ function holdings() {
     ${priceRangeView("pr-items")}
     ${gainFields("it-gain")}<div id="item-table"></div>`, { id: "sec-items" });
 }
-function drawItems() {
+function drawItems() { return keepPosition(document.body, drawItemsNow); }
+function drawItemsNow() {
   const rows = filtered();
   draw(html`<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p>${tableView({ columns: ITEM_COLS, rows, sort: UI.sort.items, empty: "No item matches.", fit: true, rowKey: (r) => r.name })}`, $("#item-table"));
 }
