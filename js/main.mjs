@@ -2,6 +2,7 @@
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 // Drawn with lit-html: the page frame once, then each live part (series chips, inflation table, crate card, item table) in its own container.
 import { keepPosition } from "/shared/js/keep-position.mjs";
+import { appPrefs } from "/shared/js/app-prefs.mjs";
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import "/shared/js/central-store.mjs";   // settings follow the hub (before anything reads them)
 import { initShell, loading } from "/shared/js/shell.mjs";
@@ -24,7 +25,13 @@ const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
 const showError = (message) => { const host = $("#page"); if (host) draw(errorBanner({ message, onRetry: () => location.reload() }), host); };
 let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per item name (worn, advice); TYPES: market per item type
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } };
+// every "compass.*" setting is one hub document per profile (lib/prefs-doc.mjs); localStorage stays the instant first paint and the offline copy
+const mirror = appPrefs({
+  app: "market",
+  readLocal: () => { try { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("compass.")) o[k] = JSON.parse(localStorage.getItem(k)); } return Object.keys(o).length ? o : null; } catch { return null; } },
+  writeLocal: (doc) => { try { for (const [k, v] of Object.entries(doc)) if (k.startsWith("compass.")) localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } },
+});
+const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } mirror.save(); };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const UI = { series: load("compass.series", ["market", "all", "crates"]), price: load("compass.price", { lo: 0, hi: 0 }), fcPrice: load("compass.fcPrice", { lo: 0, hi: 0 }), crate: "all", kinds: load("compass.kinds", ["baskets", "groups", "runs"]), iq: "", minGain: load("compass.minGain", { mesos: 0, pct: 0 }), filter: load("compass.filter", { group: "", play: "", q: "", minSold: 0 }), sort: { items: { key: "score", dir: -1 }, infl: { key: "", dir: 1 }, fc: { key: "edge", dir: -1 } } };
 const BASE = new Date(2026, 0, 1).getTime(), DAYMS = 864e5;
@@ -251,6 +258,9 @@ async function main() {
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   page();
+  // settings: the page already painted from localStorage; when another browser saved newer ones to the hub they are in localStorage now, so open again once
+  mirror.reconcile().then((r) => { if (r.source === "hub") location.reload(); }).catch(() => {});
+  addEventListener("pagehide", () => { mirror.flush(); });
   addMathPanel({ render: () => compassMath(INF) });
   setTimeout(() => loading.done(), 80);
   load.done();
