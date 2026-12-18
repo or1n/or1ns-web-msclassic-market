@@ -24,6 +24,9 @@ Data: one merged price series per item (`hub/lib/market-inflation.mjs`: cozy.mar
 ## Run
 Part of the MSClassic hub: start it with `apps/hub/Start MSClassic Hub.cmd` (or the MSClassic tray), then open http://127.0.0.1:8770/compass/. There is no server of its own.
 
+## How it is built
+No server and no maths of its own: one lit-html page (`js/main.mjs`) that reads finished answers from the hub (`/api/cash-insights`, `/api/inflation`), which memoises them with an ETag. Read-only, so it needs no write guard path. The loader overlay and early layout script come from the shared repo.
+
 ## Files
 - `index.html`, `js/main.mjs` (the page, drawn with lit-html through `/shared/js/view.mjs`), `css/`.
 - Answers come from the hub (`/api/cash-insights`, `/api/inflation`, …). The maths stays on the hub side in `hub/formulas/`.
