@@ -15,8 +15,7 @@ import { tableView } from "/shared/js/table-view.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
 import { renderSeriesChart } from "/shared/js/chart.mjs";
-import { addMathPanel } from "/shared/js/math-logic.mjs";
-import { compassMath } from "/formulas/math/compass.mjs";
+import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 
 /** @param {string} s @param {ParentNode} [r] @returns {any} */
 const $ = (s, r = document) => r.querySelector(s);
@@ -260,7 +259,7 @@ async function main() {
   // settings: the page already painted from localStorage; when another browser saved newer ones to the hub they are in localStorage now, so open again once
   mirror.reconcile().then((r) => { if (r.source === "hub") location.reload(); }).catch(() => {});
   addEventListener("pagehide", () => { mirror.flush(); });
-  addMathPanel({ render: () => compassMath(INF) });
+  addMathPanel({ render: () => mathPanelView("compass") });
   setTimeout(() => loading.done(), 80);
   load.done();
   // not needed for the first screen: fill in worn counts and icons when they arrive, then redraw only the tables that use them
