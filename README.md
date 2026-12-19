@@ -21,41 +21,9 @@
 
 ![How Market works](docs/diagrams/how-it-works.svg)
 
-### Screenshots
+![MSClassic Market](docs/screenshots/00-app.png)
 
 **Stack.** Front end: plain ES modules drawn with lit-html (Trusted Types and a strict CSP). Back end: the MSClassic hub (Node 26, `node:http`, `node:sqlite`) on port 8770, which owns the data and the maths; the page only sorts, filters and draws.
-
-#### Inflation and timing
-
-The price index over time with the best moments to buy and sell.
-
-<img src="docs/screenshots/01-inflation.png" width="900" alt="Inflation and timing">
-
-#### Market by item type
-
-Price movement grouped by item type.
-
-<img src="docs/screenshots/02-by-type.png" width="900" alt="Market by item type">
-
-#### Crate forecast
-
-Expected value of each crate from the hub's market model.
-
-<img src="docs/screenshots/03-crate-forecast.png" width="900" alt="Crate forecast">
-
-#### What to do with each item
-
-A buy, hold or sell hint for every item, computed on the server.
-
-<img src="docs/screenshots/04-what-to-do.png" width="900" alt="What to do with each item">
-
-#### Light theme
-
-The same page in the light theme.
-
-<img src="docs/screenshots/99-light.png" width="900" alt="Light theme">
-
-Dark theme, transparent PNG, one isolated element, rounded corners, tight crop; one light-theme shot per repo.
 
 <!-- showcase:end -->
 
@@ -75,40 +43,29 @@ Where the MSClassic market is heading: inflation per day and week, crate price f
 ## Features
 
 ### Inflation
-
-![Inflation](docs/screenshots/01-hero.webp)
-
 Base inflation a day, week and month, with the total market, crate items and confidence beside it.
 
+<img src="docs/screenshots/f1-inflation.png" width="900" alt="Inflation">
+
 ### Market by item type
+Inflation and volume per item type, switchable between baskets, item types and crates.
 
-![Market by item type](docs/screenshots/02-by-item-type.webp)
-
-Inflation per item type, switchable between baskets, item types and crates.
+<img src="docs/screenshots/f2-by-type.png" width="900" alt="Market by item type">
 
 ### Crate forecast
-
-![Crate forecast](docs/screenshots/03-crate-forecast.webp)
-
 Price against how far through its sale a crate is, with the cheapest and best day per item.
 
+<img src="docs/screenshots/f3-crate-forecast.png" width="900" alt="Crate forecast">
+
 ### What to do with each item
-
-![What to do with each item](docs/screenshots/04-what-to-do.webp)
-
 Every item gets a call decided on the last two weeks with inflation taken out.
 
+<img src="docs/screenshots/f4-what-to-do.png" width="900" alt="What to do with each item">
+
 ### Data coverage and scanning
-
-![Data coverage and scanning](docs/screenshots/05-data-coverage.webp)
-
 What the hub holds and how fresh it is, so you can see what to scan next.
 
-### Light theme
-
-![Light theme](docs/screenshots/06-light-theme.webp)
-
-Same page in the light theme.
+<img src="docs/screenshots/f5-data-coverage.png" width="900" alt="Data coverage">
 
 ## Architecture and data flow
 
