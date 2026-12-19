@@ -38,8 +38,6 @@ Open source, and no credit is taken for any dataset. What the game client does n
 
 Where the MSClassic market is heading: inflation per day and week, crate price forecasts, and a call for every item (rising, value, steady, mature, falling or thin). Public market data only.
 
-![Market](docs/screenshots/01-hero.webp)
-
 ## Features
 
 ### Inflation
