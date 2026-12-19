@@ -23,18 +23,22 @@
 
 ### Screenshots
 
-| Screenshot (planned) | File | What it shows |
+| Screenshot | File | What it shows |
 | --- | --- | --- |
-| 01-hero | `docs/screenshots/01-hero.png` | Inflation and timing |
-| 02-history | `docs/screenshots/02-history.png` | Price history chart |
+| 01-inflation | `docs/screenshots/01-inflation.png` | Inflation and timing |
+| 02-by-type | `docs/screenshots/02-by-type.png` | Market by item type |
+| 03-crate-forecast | `docs/screenshots/03-crate-forecast.png` | Crate forecast |
+| 04-what-to-do | `docs/screenshots/04-what-to-do.png` | What to do with each item |
 | 99-light | `docs/screenshots/99-light.png` | Light theme |
 
 Dark theme, transparent PNG, one isolated element, rounded corners, tight crop; one light-theme shot per repo.
-<!-- screenshot slot: uncomment when the files exist
-![01-hero.png](docs/screenshots/01-hero.png)
-![02-history.png](docs/screenshots/02-history.png)
+
+![01-inflation.png](docs/screenshots/01-inflation.png)
+![02-by-type.png](docs/screenshots/02-by-type.png)
+![03-crate-forecast.png](docs/screenshots/03-crate-forecast.png)
+![04-what-to-do.png](docs/screenshots/04-what-to-do.png)
 ![99-light.png](docs/screenshots/99-light.png)
--->
+
 
 <!-- showcase:end -->
 
