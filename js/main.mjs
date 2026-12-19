@@ -10,7 +10,7 @@ import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 // the game client's icon for each cash item (by name), shown next to the names in the lists
 let GAMEICON = new Map();
 import { fmt, meso, pct, bindSort } from "/shared/js/bento.mjs";
-import { html, nothing, live, draw } from "/shared/js/view.mjs";
+import { html, nothing, live, draw, sty } from "/shared/js/view.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
@@ -78,7 +78,7 @@ function seriesList() {
 }
 function drawChart() {
   const all = seriesList(), on = new Set(UI.series);
-  draw(html`${all.map((x) => html`<button type="button" class="chip-toggle btn--sm" data-series=${x.key} aria-pressed=${String(on.has(x.key))} style=${`--series:${x.color}`} title=${on.has(x.key) ? "Shown: click to hide" : "Hidden: click to show"}>${x.name}</button>`)}<button type="button" class="btn btn--sm btn--ghost" data-series-all="1">All</button><button type="button" class="btn btn--sm btn--ghost" data-series-none="1">None</button>`, $("#infl-series"));
+  draw(html`${all.map((x) => html`<button type="button" class="chip-toggle btn--sm" data-series=${x.key} aria-pressed=${String(on.has(x.key))} ${sty(`--series:${x.color}`)} title=${on.has(x.key) ? "Shown: click to hide" : "Hidden: click to show"}>${x.name}</button>`)}<button type="button" class="btn btn--sm btn--ghost" data-series-all="1">All</button><button type="button" class="btn btn--sm btn--ghost" data-series-none="1">None</button>`, $("#infl-series"));
   const series = all.filter((x) => on.has(x.key)).map((x) => ({ key: x.key, name: x.name, color: x.color, points: x.days.map((d) => ({ t: Date.parse(d.t + "T12:00:00Z"), y: d.index, note: d.n + " items" })) }));
   renderSeriesChart($("#infl-chart"), series, { dense: true, thin: true, unit: "x", digits: 3, empty: "Switch a line on above." });
 }
