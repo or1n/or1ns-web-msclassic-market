@@ -21,7 +21,7 @@ import { compassMath } from "/formulas/math/compass.mjs";
 /** @param {string} s @param {ParentNode} [r] @returns {any} */
 const $ = (s, r = document) => r.querySelector(s);
 const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
-const showError = (message) => { const host = $("#page"); if (host) draw(errorBanner({ message, onRetry: () => location.reload() }), host); };
+const showError = (message, error) => { const host = $("#page"); if (host) draw(errorBanner({ message, error, onRetry: () => location.reload() }), host); };
 let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per item name (worn, advice); TYPES: market per item type
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 // every "compass.*" setting is one hub document per profile (lib/prefs-doc.mjs); localStorage stays the instant first paint and the offline copy
@@ -252,7 +252,7 @@ async function main() {
   const pTypes = hub("/api/market-by-type", { ttl: 0 }).then((v) => { seen("market by type"); return v; }).catch(() => null);
   const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
   const pIcons = hubGameItems({ cash: 1, full: 0 }).catch(() => null);
-  try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off: " + e.message); loading.done(); return; }
+  try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off", e); loading.done(); return; }
   { const t = await pTypes; if (t) TYPES = t.types; }
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
   status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
