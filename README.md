@@ -23,26 +23,44 @@
 
 ### Screenshots
 
-| Screenshot | File | What it shows |
-| --- | --- | --- |
-| 01-inflation | `docs/screenshots/01-inflation.png` | Inflation and timing |
-| 02-by-type | `docs/screenshots/02-by-type.png` | Market by item type |
-| 03-crate-forecast | `docs/screenshots/03-crate-forecast.png` | Crate forecast |
-| 04-what-to-do | `docs/screenshots/04-what-to-do.png` | What to do with each item |
-| 99-light | `docs/screenshots/99-light.png` | Light theme |
+**Stack.** Front end: plain ES modules drawn with lit-html (Trusted Types and a strict CSP). Back end: the MSClassic hub (Node 26, `node:http`, `node:sqlite`) on port 8770, which owns the data and the maths; the page only sorts, filters and draws.
+
+#### Inflation and timing
+
+The price index over time with the best moments to buy and sell.
+
+<img src="docs/screenshots/01-inflation.png" width="900" alt="Inflation and timing">
+
+#### Market by item type
+
+Price movement grouped by item type.
+
+<img src="docs/screenshots/02-by-type.png" width="900" alt="Market by item type">
+
+#### Crate forecast
+
+Expected value of each crate from the hub's market model.
+
+<img src="docs/screenshots/03-crate-forecast.png" width="900" alt="Crate forecast">
+
+#### What to do with each item
+
+A buy, hold or sell hint for every item, computed on the server.
+
+<img src="docs/screenshots/04-what-to-do.png" width="900" alt="What to do with each item">
+
+#### Light theme
+
+The same page in the light theme.
+
+<img src="docs/screenshots/99-light.png" width="900" alt="Light theme">
 
 Dark theme, transparent PNG, one isolated element, rounded corners, tight crop; one light-theme shot per repo.
-
-![01-inflation.png](docs/screenshots/01-inflation.png)
-![02-by-type.png](docs/screenshots/02-by-type.png)
-![03-crate-forecast.png](docs/screenshots/03-crate-forecast.png)
-![04-what-to-do.png](docs/screenshots/04-what-to-do.png)
-![99-light.png](docs/screenshots/99-light.png)
-
 
 <!-- showcase:end -->
 
 <!-- credits:begin -->
+
 ## Thanks and credits
 
 MapleStory and all its art, sprites, icons and game data are by Nexon (originally Wizet). The game art and data used here were extracted from the MapleStory Classic client at `C:/Nexon/Library/maplestorycw` (client version 779, extracted 13 Dec 2026), with our own extractor, `msclassic/apps/hub/tools/wz` (a PKG1 `.wz` reader and an encrypted `.ms` pack reader; `ms-file.mjs` is ported from [WzComparerR2](https://github.com/Kagamia/WzComparerR2), MIT), by or1n. Used non-commercially; all rights belong to Nexon.
@@ -114,7 +132,6 @@ flowchart LR
 - **Hub** (`msclassic/apps/hub`, port 8770): owns the database, the API and all game maths. Market only asks for field groups, paged and capped, and draws the answers.
 - **Chrome extension** (`msclassic-market`): reads market pages in the user's own browser and posts what it saw to the hub; the apps then show the fresh data.
 - **Shared** (`shared/`): one design system (tokens, tables, charts, steppers, loader, menu), the lit-html view helper and the server guard, imported by path so every app changes together.
-
 
 Served by the hub at `http://127.0.0.1:8770/compass/`. One page, top to bottom:
 
