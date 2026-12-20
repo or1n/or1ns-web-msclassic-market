@@ -25,6 +25,8 @@
 
 **Stack.** Front end: plain ES modules drawn with lit-html (Trusted Types and a strict CSP). Back end: the MSClassic hub (Node 26, `node:http`, `node:sqlite`) on port 8770, which owns the data and the maths; the page only sorts, filters and draws.
 
+**Coding methods.** Inflation and calibration are built by the hub in workers and served as memoised, ETag-checked answers; the page only draws them. Item names link to the hub item page.
+
 <!-- showcase:end -->
 
 <!-- credits:begin -->
