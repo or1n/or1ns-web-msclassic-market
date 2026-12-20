@@ -2,6 +2,7 @@
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 // Drawn with lit-html: the page frame once, then each live part (series chips, inflation table, crate card, item table) in its own container.
 import { keepPosition } from "/shared/js/keep-position.mjs";
+import { itemLink } from "/shared/js/item-link.mjs";
 import { appPrefs } from "/shared/js/app-prefs.mjs";
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import { initShell, loading } from "/shared/js/shell.mjs";
@@ -108,7 +109,7 @@ function drawInflation() {
 
 const when = (iso) => html`${dayText(iso)}<br><small class="muted">${ago(iso)}</small>`;
 const crateCols = (withCrate) => [
-  { key: "name", label: "Item", cell: (i) => html`<span class="strong">${i.name}</span>${withCrate ? html`<br><small class="muted">${i.crate}</small> ${statusChip(i.status)}` : nothing}${i.extreme ? html` ${chip("extreme", "good")}` : nothing}`, value: (i) => i.name },
+  { key: "name", label: "Item", cell: (i) => html`<span class="strong">${itemLink({ name: i.name })}</span>${withCrate ? html`<br><small class="muted">${i.crate}</small> ${statusChip(i.status)}` : nothing}${i.extreme ? html` ${chip("extreme", "good")}` : nothing}`, value: (i) => i.name },
   { key: "price", label: "Price now", num: true, cell: (i) => meso(i.price), value: (i) => i.price },
   { key: "buyOn", label: "Cheapest", cell: (i) => html`${when(i.buyOn)} ${i.passed ? chip("passed", "muted") : i.buyNow ? chip("now", "good") : chip("ahead", "info")}`, value: (i) => i.buyOn },
   { key: "low", label: "Low expected", num: true, cell: (i) => (i.expectedLow ? html`${meso(i.expectedLow)}${sub(`${signed(i.lowVsNow, 0)} vs now`)}` : html`<small class="muted">already past</small>`), value: (i) => i.expectedLow },
@@ -160,7 +161,7 @@ const CALLTONE = { buy: "good", hold: "info", sell: "bad", unknown: "muted" };
 const rateTxt = (r) => (r.rate ? `${signed(r.rate.day, 2)}/day · ${signed(r.rate.hour, 3)}/h` : "");
 const statesView = (r) => r.states.slice(0, 3).map((s, i) => html`${i ? html`<br>` : nothing}${s.clean ? "clean " : ""}${s.slots}/${r.maxSlots} slots: ${pct(s.share, 0)} of sales, ${meso(s.median)}`);
 const ITEM_COLS = [
-  { key: "name", label: "Item", cell: (r) => html`<span class="strong">${r.name}</span>${r.extreme ? html` ${chip("extreme", "good")}` : nothing}${sub(`${r.group}${r.from?.length ? " · " + r.from.join(", ") : ""}`)}${r.states?.length ? html`<br><small class="muted" title="Which state sells: sales of the last 60 days by slots left">${statesView(r)}</small>` : nothing}`, value: (r) => r.name },
+  { key: "name", label: "Item", cell: (r) => html`<span class="strong">${itemLink({ name: r.name })}</span>${r.extreme ? html` ${chip("extreme", "good")}` : nothing}${sub(`${r.group}${r.from?.length ? " · " + r.from.join(", ") : ""}`)}${r.states?.length ? html`<br><small class="muted" title="Which state sells: sales of the last 60 days by slots left">${statesView(r)}</small>` : nothing}`, value: (r) => r.name },
   { key: "play", label: "Call", title: "Now: the last two weeks. 30 days: what look-alike items did next", cell: (r) => html`${chip(PLAY[r.play].label, PLAY[r.play].tone)} ${r.call30 ? chip(r.call30.call, CALLTONE[r.call30.call] || "muted") : nothing}${sub(r.call30?.why || r.why || "")}`, value: (r) => r.call30?.call || r.play },
   { key: "price", label: "Price", num: true, cell: (r) => meso(r.price), value: (r) => r.price },
   { key: "recent", label: "Real trend a day", num: true, title: "Inflation taken out: 14 days, below it 30 days", cell: (r) => html`${r.recent?.perDay == null ? "—" : toned(r.recent.perDay, signed(r.recent.perDay, 1))}${r.recent?.perDayLong == null ? nothing : sub(`${signed(r.recent.perDayLong, 1)} (30 d)`)}`, value: (r) => r.recent?.perDay },
