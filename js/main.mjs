@@ -15,6 +15,7 @@ import { tableView } from "/shared/js/table-view.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
 import { renderSeriesChart } from "/shared/js/chart.mjs";
+import { huntTile, startHunt } from "./hunt.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 
 /** @param {string} s @param {ParentNode} [r] @returns {any} */
@@ -211,10 +212,10 @@ const TYPE_COLS = [{ key: "type", label: "Type" }, { key: "items", label: "Items
 function page() {
   const p = $("#page"), typeSort = { key: "", dir: 1 };
   const types = () => (TYPES?.length ? tile("Market by item type", html`<p class="small muted">Every listing and sale cozy.markets has seen. Volume = sold × usual price.</p><div id="type-table">${tableView({ columns: TYPE_COLS, rows: TYPES, sort: typeSort })}</div>`, { id: "sec-types" }) : nothing);
-  const frame = () => html`${inflation()}${types()}${forecast()}${holdings()}${tile("Data coverage and scanning", html`<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
+  const frame = () => html`${inflation()}${types()}${forecast()}${huntTile()}${holdings()}${tile("Data coverage and scanning", html`<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
   // the frame is drawn once (its blocks can be dragged and resized afterwards); only the live parts inside redraw
   draw(frame(), p);
-  drawInflation(); drawPhase(); drawCrates(); drawItems();
+  drawInflation(); drawPhase(); drawCrates(); drawItems(); startHunt();
   p.addEventListener("click", (e) => {
     const c = /** @type {any} */ (e.target).closest("[data-crate]");
     if (c) { UI.crate = c.dataset.crate === "all" ? "all" : Number(c.dataset.crate); drawCrates(); return; }
