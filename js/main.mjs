@@ -10,9 +10,11 @@ import { startLoad } from "/shared/js/loader.mjs";
 import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 // the game client's icon for each cash item (by name), shown next to the names in the lists
 let GAMEICON = new Map();
+let REFILL_PLAYS = () => {};
 import { fmt, meso, pct, bindSort } from "/shared/js/bento.mjs";
-import { html, nothing, live, draw, sty } from "/shared/js/view.mjs";
+import { html, nothing, live, draw, fresh, sty } from "/shared/js/view.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
+import { itemIcon } from "/shared/js/item-icon.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
 import { renderSeriesChart } from "/shared/js/chart.mjs";
@@ -174,9 +176,14 @@ const ITEM_COLS = [
 function holdings() {
   const groups = [...new Set(INF.items.map((r) => r.group))].sort(), counts = Object.fromEntries(Object.keys(PLAY).map((k) => [k, INF.items.filter((r) => r.play === k).length]));
   const top = (k, n = 5) => INF.items.filter((r) => r.play === k).sort((a, b) => (b.score ?? -9) - (a.score ?? -9)).slice(0, n);
-  const li = (rows, f) => html`<ul class="small">${rows.length ? rows.map((r) => html`<li>${GAMEICON.get(nk(r.name)) ? html`<img class="item-icon" src=${GAMEICON.get(nk(r.name))} alt="" width="20" height="20" loading="lazy"> ` : ""}${r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`}</ul>`;
+  const items = (rows, f) => (rows.length ? rows.map((r) => html`<li>${itemIcon({ icon: GAMEICON.get(nk(r.name)), name: r.name }, { size: 20 })} ${r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`);
+  const li = (rows, f) => html`<ul class="small">${items(rows, f)}</ul>`;
   const rec = (r) => (r.recent?.perDay == null ? "" : signed(r.recent.perDay, 1) + " a day");
   const card = (k, n, f) => html`<div class="play-card" data-play=${k} tabindex="0" role="button" title="Show these in the table below"><h3>${chip(PLAY[k].label, PLAY[k].tone)} ${counts[k]}</h3><p class="small muted">${PLAY[k].how}</p>${li(top(k, n), f)}</div>`;
+  /** @type {[string, number, (r: any) => string][]} */
+  const CARDS = [["rising", 5, rec], ["value", 5, (r) => signed(r.recent?.vsBase, 0) + " vs 30 days"], ["steady", 4, (r) => (r.perDay != null ? fmt(r.perDay, 0) + "/day sold" : "")], ["mature", 4, (r) => signed(r.nominal, 0) + " since first price, " + rec(r)]];
+  // the icons arrive after the first screen: redraw only the four lists
+  REFILL_PLAYS = () => { for (const [k, n, f] of CARDS) { const ul = /** @type {HTMLElement | null} */ (document.querySelector(`.play-card[data-play="${k}"] ul`)); if (ul) fresh(items(top(k, n), f), ul); } };
   const cards = html`<div class="plays">
     ${card("rising", 5, rec)}
     ${card("value", 5, (r) => signed(r.recent?.vsBase, 0) + " vs 30 days")}
@@ -253,6 +260,7 @@ async function main() {
   const pTypes = hub("/api/market-by-type", { ttl: 0 }).then((v) => { seen("market by type"); return v; }).catch(() => null);
   const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
   const pIcons = hubGameItems({ cash: 1, full: 0 }).catch(() => null);
+  const pNames = hub("/api/items?limit=20000&all=1&fields=name,icon_url", { ttl: 600000 }).then((r) => r.items).catch(() => null);   // every item, not only cash ones: the game extract icon by name
   try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off", e); loading.done(); return; }
   { const t = await pTypes; if (t) TYPES = t.types; }
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
@@ -266,10 +274,11 @@ async function main() {
   load.done();
   // not needed for the first screen: fill in worn counts and icons when they arrive, then redraw only the tables that use them
   status("Loading worn counts and icons…");
-  Promise.all([pIns, pIcons]).then(([ci, gi]) => {
+  Promise.all([pIns, pIcons, pNames]).then(([ci, gi, ni]) => {
     if (ci?.items) INS = new Map(ci.items.map((x) => [nk(x.name), x]));
     if (gi) GAMEICON = new Map(gi.filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)]));
-    drawInflation(); drawCrates(); drawItems();
+    for (const n of ni || []) if (n.name && n.icon_url && !GAMEICON.has(nk(n.name))) GAMEICON.set(nk(n.name), hubUrl(n.icon_url));
+    drawInflation(); drawCrates(); drawItems(); REFILL_PLAYS();
     status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   }).catch(() => status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`));
 }
