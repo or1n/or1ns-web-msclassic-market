@@ -2,11 +2,14 @@
 // Every number comes from the hub (/api/inflation, built in hub/lib/market-inflation.mjs from hub/formulas/inflation.mjs); this file only draws it.
 // Drawn with lit-html: the page frame once, then each live part (series chips, inflation table, crate card, item table) in its own container.
 import { keepPosition } from "/shared/js/keep-position.mjs";
-import { itemLink } from "/shared/js/item-link.mjs";
+import { itemLink, itemHref } from "/shared/js/item-link.mjs";
+import { mountItemSearch } from "/shared/js/item-search.mjs";
 import { appPrefs } from "/shared/js/app-prefs.mjs";
 import { priceRangeView, bindPriceRange } from "/shared/js/price-range.mjs";
 import { initShell, loading } from "/shared/js/shell.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
+import { loadInto } from "/shared/js/lazy-section.mjs";
+import { cached } from "/shared/js/data-cache.mjs";
 import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 // the game client's icon for each cash item (by name), shown next to the names in the lists
 let GAMEICON = new Map();
@@ -70,7 +73,7 @@ function inflation() {
     <span class="stat-chip"><small>total market a day</small>${INF.baskets.all ? (INF.baskets.all.perDay * 100).toFixed(2) + "%" : "n/a"}</span>
     <span class="stat-chip"><small>crate items a day</small>${INF.baskets.crates ? (INF.baskets.crates.perDay * 100).toFixed(2) + "%" : "n/a"}</span></div>
     <p class="small muted">${b.why}${b.contaminated ? " Careful: this basket includes post-sale price recovery." : ""} Base inflation is the deflator for everything below.</p>`;
-  const seg = html`<div class="filters"><div class="seg" role="group" aria-label="Show rows" id="infl-modes"></div><label class="field"><span class="field__label">Name</span><input id="f-iq" type="search" placeholder="type, crate or basket"></label></div>`;
+  const seg = html`<div class="filters"><div class="seg" role="group" aria-label="Show rows" id="infl-modes"></div><label class="field"><span class="field__label">Name</span><input id="f-iq" type="search" placeholder="type, crate or basket"></label><div id="item-find"></div></div>`;
   return tile("Inflation", html`${head}<div id="infl-series" class="series-toggles" role="group" aria-label="Lines in the chart"></div><div id="infl-chart"></div>${seg}<div id="infl-table"></div>`, { id: "sec-inflation" });
 }
 // every basket and every item type is a line you switch on and off (chips above the chart); the table below has its own filter
@@ -236,6 +239,7 @@ function page() {
   });
   p.addEventListener("keydown", (e) => { const pl = /** @type {any} */ (e.target).closest?.("[data-play]"); if (pl && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pl.click(); } });
   bindSort($("#crate-card"), UI.sort.fc, drawCrates);
+  mountItemSearch($("#item-find"), { label: "Open an item page", onPick: (h) => { location.href = itemHref(h); } });   // T8: the compact search index (/api/items/search)
   $("#f-iq").oninput = (e) => { UI.iq = /** @type {any} */ (e.target).value; drawInflation(); };
   p.addEventListener("change", (e) => { const g = /** @type {any} */ (e.target).closest("[data-mingain]"); if (!g) return; UI.minGain[g.dataset.mingain] = Math.max(0, Number(g.value) || 0); store("compass.minGain", UI.minGain); p.querySelectorAll(`[data-mingain="${g.dataset.mingain}"]`).forEach((x) => { if (x !== g) x.value = g.value; }); drawItems(); drawCrates(); });
   bindSort($("#infl-table"), UI.sort.infl, drawInflation);
@@ -259,8 +263,9 @@ async function main() {
   const pInf = hub("/api/inflation", { ttl: 0 }).then((v) => { seen("inflation"); return v; });
   const pTypes = hub("/api/market-by-type", { ttl: 0 }).then((v) => { seen("market by type"); return v; }).catch(() => null);
   const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
-  const pIcons = hubGameItems({ cash: 1, full: 0 }).catch(() => null);
-  const pNames = hub("/api/items?limit=20000&all=1&fields=name,icon_url", { ttl: 600000 }).then((r) => r.items).catch(() => null);   // every item, not only cash ones: the game extract icon by name
+  // game icons and names are static data: stale-while-revalidate cache with a version (a prices read is never cached)
+  const pIcons = cached("market:game-items-cash", () => hubGameItems({ cash: 1, full: 0 }), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
+  const pNames = cached("market:item-icons", () => hub("/api/items?limit=20000&all=1&fields=name,icon_url", { ttl: 600000 }).then((r) => r.items), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);   // every item, not only cash ones: the game extract icon by name
   try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off", e); loading.done(); return; }
   { const t = await pTypes; if (t) TYPES = t.types; }
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
@@ -274,12 +279,18 @@ async function main() {
   load.done();
   // not needed for the first screen: fill in worn counts and icons when they arrive, then redraw only the tables that use them
   status("Loading worn counts and icons…");
-  Promise.all([pIns, pIcons, pNames]).then(([ci, gi, ni]) => {
+  const bg = Object.assign(document.createElement("div"), { className: "ui-lazy-status" }); $("#status")?.closest(".infobar")?.after(bg);
+  loadInto(bg, { label: "Loading worn counts and icons", load: async ({ progress }) => {
+    let n = 0; const step = (what) => (v) => { progress(++n / 3, "Read " + what + " (" + n + " of 3)"); return v; };
+    progress(0.02, "Asking the hub for worn counts and icons");
+    return Promise.all([pIns.then(step("worn counts")), pIcons.then(step("icons")), pNames.then(step("item names"))]);
+  }, render: ([ci, gi, ni], el) => {
+    draw(nothing, el); el.hidden = true;
     if (ci?.items) INS = new Map(ci.items.map((x) => [nk(x.name), x]));
     if (gi) GAMEICON = new Map(gi.filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)]));
     for (const n of ni || []) if (n.name && n.icon_url && !GAMEICON.has(nk(n.name))) GAMEICON.set(nk(n.name), hubUrl(n.icon_url));
     drawInflation(); drawCrates(); drawItems(); REFILL_PLAYS();
     status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
-  }).catch(() => status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`));
+  } });
 }
 main().catch((e) => { loading.done(); console.error(e); status("Error: " + e.message); });

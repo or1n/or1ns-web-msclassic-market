@@ -19,6 +19,8 @@
 
 ### How Market works
 
+- **Start-up and loading.** Every wait shows what is read, the percent and the time left. Static game data (names, icons, lists) is kept in the shared cache with a version and refreshed in the background; prices, listings and your own data are never cached. A failed start shows an error banner with Retry. The worn counts and icons arrive after the first paint with their own progress line; the stat hunt shows progress with time left.
+
 ![How Market works](docs/diagrams/how-it-works.svg)
 
 ![MSClassic Market](docs/screenshots/00-app.png)
