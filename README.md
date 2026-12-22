@@ -50,6 +50,12 @@ Market: inflation lines per kind of item, with the item search below.
 
 <img src="docs/screenshots/market.png" width="900" alt="Market">
 
+Wide screens: the same page at 2560 and 3840 wide.
+
+<img src="docs/screenshots/market-2560.png" width="900" alt="Market at 2560 wide">
+
+<img src="docs/screenshots/market-3840.png" width="900" alt="Market at 3840 wide">
+
 ## Features
 
 ### Inflation
