@@ -42,6 +42,14 @@ Open source, and no credit is taken for any dataset. What the game client does n
 
 Where the MSClassic market is heading: inflation per day and week, crate price forecasts, and a call for every item (rising, value, steady, mature, falling or thin). Public market data only.
 
+## Screenshots
+
+Dark theme, menu on the left, 1440 x 900. Personal data is covered with black boxes.
+
+Market: inflation lines per kind of item, with the item search below.
+
+<img src="docs/screenshots/market.png" width="900" alt="Market">
+
 ## Features
 
 ### Inflation
