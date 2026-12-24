@@ -20,3 +20,4 @@ These sites belong to their makers; their data keeps their terms.
 - [meso.watch](https://meso.watch/): prices and crate rates
 - [meowdb](https://meowdb.com/msclassic): long price history
 - [ClassicRank](https://classicrank.com/): worn counts
+- [nexon.com](https://www.nexon.com/maplestory/): crate dates and contents
