@@ -15,6 +15,7 @@ import { hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 let GAMEICON = new Map();
 let REFILL_PLAYS = () => {};
 import { fmt, meso, pct, bindSort } from "/shared/js/bento.mjs";
+import { MESOWATCH_CREDIT, sourceCredit } from "/shared/js/source-credit.mjs";
 import { html, nothing, live, draw, fresh, sty } from "/shared/js/view.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
@@ -208,9 +209,18 @@ function holdings() {
     ${gainFields("it-gain")}<div id="item-table"></div>`, { id: "sec-items" });
 }
 function drawItems() { return keepPosition(document.body, drawItemsNow); }
+// how far the forecasts can be trusted: the hub's own walk-forward test against "price stays flat" (GET /api/forecast-check)
+let CHECK = null;
+function checkNote() {
+  const h = CHECK?.backtest?.horizons;
+  if (!h) return html`<p class="small muted">Buy, hold and sell calls and forecast prices have not been tested against past prices yet: treat them as guesses.</p>`;
+  const part = (d) => { const m = h[d]?.models; if (!m) return null; const beat = Object.entries(m).filter(([, x]) => x.pass).map(([k]) => k);
+    return `${d} day${d === "1" ? "" : "s"} ahead: half of past prices moved less than ${(m.naive.mdae * 100).toFixed(0)}% (one in ten fell more than ${((1 - Math.exp(m.naive.lo)) * 100).toFixed(0)}%, one in ten rose more than ${((Math.exp(m.naive.hi) - 1) * 100).toFixed(0)}%); ${beat.length ? beat.join(", ") + " did better than assuming no change" : "no forecast did better than assuming no change"}`; };
+  return html`<p class="small muted">${[part("1"), part("7")].filter(Boolean).join(". ")}. 30 days cannot be tested yet, so buy, hold and sell calls are unproven.</p>`;
+}
 function drawItemsNow() {
   const rows = filtered();
-  draw(html`<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p>${tableView({ columns: ITEM_COLS, rows, sort: UI.sort.items, empty: "No item matches.", fit: true, rowKey: (r) => r.name })}`, $("#item-table"));
+  draw(html`<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p><p>${sourceCredit(MESOWATCH_CREDIT, " prices are part of these figures")}</p>${checkNote()}${tableView({ columns: ITEM_COLS, rows, sort: UI.sort.items, empty: "No item matches.", fit: true, rowKey: (r) => r.name })}`, $("#item-table"));
 }
 function bindPrice() {
   bindPriceRange($("#pr-items"), UI.price, null, (v) => { UI.price = v; store("compass.price", UI.price); drawItems(); });
@@ -223,7 +233,7 @@ const TYPE_COLS = [{ key: "type", label: "Type" }, { key: "items", label: "Items
 function page() {
   const p = $("#page"), typeSort = { key: "", dir: 1 };
   const types = () => (TYPES?.length ? tile("Market by item type", html`<p class="small muted">Every listing and sale cozy.markets has seen. Volume = sold × usual price.</p><div id="type-table">${tableView({ columns: TYPE_COLS, rows: TYPES, sort: typeSort })}</div>`, { id: "sec-types" }) : nothing);
-  const frame = () => html`${inflation()}${types()}${forecast()}${huntTile()}${holdings()}${tile("Data coverage and scanning", html`<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/hub/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
+  const frame = () => html`${inflation()}${types()}${forecast()}${huntTile()}${holdings()}${tile("Data coverage and scanning", html`<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/wiki/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
   // the frame is drawn once (its blocks can be dragged and resized afterwards); only the live parts inside redraw
   draw(frame(), p);
   drawInflation(); drawPhase(); drawCrates(); drawItems(); startHunt();
@@ -253,7 +263,7 @@ function page() {
 
 async function main() {
   /** @type {any} */ (window).__appLoading = true;
-  await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { name: "meso.watch", url: "https://meso.watch/", used: "Prices" }, { ...GAME_SOURCE, used: "Cash item icons. " + GAME_SOURCE.used }] } });
+  await initShell({ appId: "market-compass", defaultNav: "left", defaultShape: "soft", arrange: ["#page"], footer: { about: "Inflation, crate timing and what to do with each item. Your data stays on your computer.", sources: [{ name: "meowdb.com", url: "https://meowdb.com/msclassic/", used: "Price history" }, { name: "cozy.markets", url: "https://cozy.markets/", used: "Prices and sales" }, { ...MESOWATCH_CREDIT, used: "Prices" }, { ...GAME_SOURCE, used: "Cash item icons. " + GAME_SOURCE.used }] } });
   loading.step("Reading the market", 0.4);
   // first paint needs the inflation table and the market-by-type tile; cash insights and game icons arrive after it
   const load = startLoad({ label: "Starting Market" });
@@ -265,7 +275,7 @@ async function main() {
   const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
   // game icons and names are static data: stale-while-revalidate cache with a version (a prices read is never cached)
   const pIcons = cached("market:game-items-cash", () => hubGameItems({ cash: 1, full: 0 }), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
-  const pNames = cached("market:item-icons", () => hub("/api/items?limit=20000&all=1&fields=name,icon_url", { ttl: 600000 }).then((r) => r.items), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);   // every item, not only cash ones: the game extract icon by name
+  const pNames = cached("market:item-icons-2", () => hub("/api/item-icons", { ttl: 600000 }).then((r) => r.icons), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
   try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off", e); loading.done(); return; }
   { const t = await pTypes; if (t) TYPES = t.types; }
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
@@ -275,6 +285,7 @@ async function main() {
   mirror.reconcile().then((r) => { if (r.source === "hub") location.reload(); }).catch(() => {});
   addEventListener("pagehide", () => { mirror.flush(); });
   addMathPanel({ render: () => mathPanelView("compass") });
+  hub("/api/forecast-check", { ttl: 0 }).then((c) => { CHECK = c; drawItems(); }).catch(() => {});
   setTimeout(() => loading.done(), 80);
   load.done();
   // not needed for the first screen: fill in worn counts and icons when they arrive, then redraw only the tables that use them
@@ -288,7 +299,7 @@ async function main() {
     draw(nothing, el); el.hidden = true;
     if (ci?.items) INS = new Map(ci.items.map((x) => [nk(x.name), x]));
     if (gi) GAMEICON = new Map(gi.filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)]));
-    for (const n of ni || []) if (n.name && n.icon_url && !GAMEICON.has(nk(n.name))) GAMEICON.set(nk(n.name), hubUrl(n.icon_url));
+    for (const [name, url] of Object.entries(ni || {})) if (!GAMEICON.has(nk(name))) GAMEICON.set(nk(name), hubUrl(url));
     drawInflation(); drawCrates(); drawItems(); REFILL_PLAYS();
     status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   } });
