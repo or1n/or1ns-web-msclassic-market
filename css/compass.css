@@ -5,14 +5,12 @@
 .play-card { border: var(--border-w) solid var(--border); border-radius: var(--radius, 6px); padding: var(--space-2) var(--space-3); display: grid; gap: .25rem; }
 .play-card h3 { margin: 0; font-size: 1rem; }
 .play-card ul { margin: 0; padding-left: 1.1rem; }
-.pos { color: var(--good, #2a7); } .neg { color: var(--bad, #c44); }
+.pos { color: var(--good); } .neg { color: var(--bad); }
 .item-link { color: inherit; text-decoration: none; font-weight: 600; }
 .item-link:hover { text-decoration: underline; }
-.chk { display: inline-flex; align-items: center; gap: .3rem; margin: .15rem .6rem .15rem 0; white-space: nowrap; }
-.sub-block { border-top: var(--border-w, 1px) solid var(--border, #8884); padding-top: var(--space-2, .75rem); margin-top: var(--space-3, 1rem); }
+.sub-block { border-top: var(--border-w, 1px) solid var(--border); padding-top: var(--space-2, .75rem); margin-top: var(--space-3, 1rem); }
 .sub-block h3 { margin: 0 0 .4rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.seg { display: inline-flex; gap: 2px; margin: .5rem 0; flex-wrap: wrap; }
 
 .play-card[data-play] { cursor: pointer; transition: border-color .15s, transform .12s, background .15s; }
-.play-card[data-play]:hover { border-color: var(--accent, #e8912d); background: color-mix(in srgb, var(--accent, #e8912d) 8%, transparent); }
+.play-card[data-play]:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .play-card[data-play]:active { transform: scale(.985); }

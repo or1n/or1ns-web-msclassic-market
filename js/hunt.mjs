@@ -1,5 +1,5 @@
 // Stat hunt tile (ROADMAP D1): the shared multi-stat filter (shared/js/stat-filter-view.mjs) over the hub's scanned listings (GET /api/hunt-stats, the one hunt engine).
-// The hub runs the rules; this file only draws the filter, asks, and shows the rows. Saved filters live on the hub (shared/js/saved-filters-hub.mjs) and in localStorage as a fallback.
+// The hub runs the rules; this file only draws the filter, asks, and shows the rows. Saved filters live on the hub (shared/js/saved-filters-hub.mjs, the only writer here) and in localStorage as a fallback.
 import { html, draw } from "/shared/js/view.mjs";
 import { tileView } from "/shared/js/parts.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
@@ -10,8 +10,9 @@ import { meso, fmt, bindSort } from "/shared/js/bento.mjs";
 import { statFilterView, loadStatFilter, storeStatFilter } from "/shared/js/stat-filter-view.mjs";
 import { toHubRules, normalizeFilter, STATS } from "/shared/js/stat-filter.mjs";
 import { loadHubFilters, saveHubFilters, mergeSaved } from "/shared/js/saved-filters-hub.mjs";
+import { huntError, adoptSaved } from "./hunt-logic.mjs";
 
-const KEY = "compass.hunt";
+const KEY = "compass.hunt", SYNCED = KEY + ".synced";
 const LABEL = Object.fromEntries(STATS);
 const state = { ...loadStatFilter(KEY), rows: /** @type {any[] | null} */ (null), busy: false, t0: 0, frac: 0, note: "", sort: { key: "price", dir: 1 } };
 
@@ -38,6 +39,17 @@ const flat = (r) => {
   return o;
 };
 
+const keep = () => storeStatFilter(KEY, state, false);   // this browser only: saveHubFilters is what writes to the hub
+const synced = () => { try { return localStorage.getItem(SYNCED) === "1"; } catch { return false; } };
+const setSynced = (on) => { try { on ? localStorage.setItem(SYNCED, "1") : localStorage.removeItem(SYNCED); } catch { /* blocked */ } };
+/** @type {Promise<unknown>} */ let ready = Promise.resolve();   // the hub's list arriving
+let edited = false;
+async function writeSaved() {
+  const r = await saveHubFilters(state.saved);
+  setSynced(r.fromHub);   // a write that did not arrive is merged next time
+  if (r.fromHub) { state.saved = r.saved; keep(); drawFilter(); }
+}
+
 function drawOut() {
   const out = document.getElementById("hunt-out"); if (!out) return;
   if (!state.filter.rules.length) { draw(emptyState({ kind: "none", what: "conditions", hint: "Add a condition above to search the scanned listings." }), out); return; }
@@ -59,7 +71,7 @@ async function run() {
     if (my !== seq) { clearInterval(tick); return; }
     state.frac = 0.9;
     state.rows = r.rows || []; state.note = `${fmt(r.matches)} match in ${fmt(r.items_with_matches)} items (${fmt(r.items_scanned)} items scanned)`;
-  } catch (e) { if (my !== seq) { clearInterval(tick); return; } state.rows = null; state.note = "The hub is off: " + /** @type {any} */ (e).message; }
+  } catch (e) { if (my !== seq) { clearInterval(tick); return; } state.rows = null; state.note = huntError(/** @type {any} */ (e).message); }
   clearInterval(tick); state.busy = false; drawOut();
 }
 
@@ -67,9 +79,9 @@ function drawFilter() {
   const host = document.getElementById("hunt-filter"); if (!host) return;
   draw(statFilterView({
     filter: state.filter, perPoint: state.perPoint, saved: state.saved,
-    onFilter: (f) => { state.filter = normalizeFilter(f); storeStatFilter(KEY, state); drawFilter(); run(); },
-    onPerPoint: (s) => { state.perPoint = s; storeStatFilter(KEY, state); drawFilter(); run(); },
-    onSaved: (list) => { state.saved = list; storeStatFilter(KEY, state); drawFilter(); saveHubFilters(list).then((r) => { if (r.fromHub) { state.saved = r.saved; storeStatFilter(KEY, state); drawFilter(); } }); },
+    onFilter: (f) => { state.filter = normalizeFilter(f); keep(); drawFilter(); run(); },
+    onPerPoint: (s) => { state.perPoint = s; keep(); drawFilter(); run(); },
+    onSaved: (list) => { state.saved = list; edited = true; keep(); drawFilter(); ready.then(writeSaved); },
   }), host);
 }
 
@@ -77,6 +89,11 @@ function drawFilter() {
 export function startHunt() {
   drawFilter(); drawOut();
   { const out = document.getElementById("hunt-out"); if (out) bindSort(out, state.sort, drawOut); }
-  loadHubFilters().then((r) => { if (r.fromHub) { state.saved = mergeSaved(r.saved, state.saved); storeStatFilter(KEY, state); drawFilter(); if (state.saved.length > r.saved.length) saveHubFilters(state.saved); } });
+  ready = loadHubFilters().then((r) => {
+    if (!r.fromHub) return;
+    const next = adoptSaved({ hub: r.saved, mine: state.saved, synced: synced(), edited, merge: mergeSaved });
+    state.saved = next.saved; setSynced(true); keep(); drawFilter();
+    if (next.write && !edited) return writeSaved();   // an edit made here writes itself right after
+  });
   if (state.filter.rules.length) run();
 }

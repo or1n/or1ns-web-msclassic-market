@@ -36,7 +36,8 @@ Wide screens: the same page at 2560 and 3840 wide.
 | **Market by item type** | Inflation and volume per item type, switchable between baskets, item types and crates. |
 | **Crate forecast** | Price against how far through its sale a crate is, with the cheapest and best day per item. |
 | **What to do with each item** | Every item gets a call decided on the last two weeks with inflation taken out. |
-| **Data coverage and scanning** | What the hub holds and how fresh it is, so you can see what to scan next. |
+| **Stat hunt** | Search the scanned listings by their stats: several conditions, saved filters kept on the hub. |
+| **Data coverage and scanning** | A link to the hub's Data page, which shows what the hub holds, how fresh it is and what to scan next. |
 
 <details>
 <summary><b>Feature screenshots (5)</b></summary>
