@@ -275,7 +275,7 @@ async function main() {
   const pIns = hub("/api/cash-insights", { ttl: 0 }).catch(() => null);
   // game icons and names are static data: stale-while-revalidate cache with a version (a prices read is never cached)
   const pIcons = cached("market:game-items-cash", () => hubGameItems({ cash: 1, full: 0 }), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
-  const pNames = cached("market:item-icons-2", () => hub("/api/item-icons", { ttl: 600000 }).then((r) => r.icons), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
+  const pNames = cached("market:item-icons-3", () => hub("/api/item-icons", { ttl: 600000 }).then((r) => r.icons), { version: "game-1", ttl: 24 * 3600e3 }).catch(() => null);
   try { INF = await pInf; } catch (e) { load.fail(e); status("The hub is off: " + e.message); showError("The hub is off", e); loading.done(); return; }
   { const t = await pTypes; if (t) TYPES = t.types; }
   if (!INF || INF.error) { load.done(); status(INF?.error || "No data yet."); showError(INF?.error || "No data yet."); loading.done(); return; }
