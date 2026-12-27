@@ -67,7 +67,7 @@ async function run() {
   const tick = setInterval(() => { if (my === seq && state.busy) drawOut(); }, 250);   // time left keeps moving while the hub works
   try {
     const q = toHubRules(state.filter);
-    const r = await hub(`/api/hunt-stats?stats=${encodeURIComponent(q.stats)}&match=${q.match}&sort=${state.perPoint ? "price" : "stat"}&limit=100`, { ttl: 0 });
+    const r = await hub(`/api/hunt-stats?stats=${encodeURIComponent(q.stats)}&match=${q.match}&sort=${state.perPoint ? "pp&per=" + encodeURIComponent(state.perPoint) : "stat"}&limit=100`, { ttl: 0 });
     if (my !== seq) { clearInterval(tick); return; }
     state.frac = 0.9;
     state.rows = r.rows || []; state.note = `${fmt(r.matches)} match in ${fmt(r.items_with_matches)} items (${fmt(r.items_scanned)} items scanned)`;
@@ -80,13 +80,14 @@ function drawFilter() {
   draw(statFilterView({
     filter: state.filter, perPoint: state.perPoint, saved: state.saved,
     onFilter: (f) => { state.filter = normalizeFilter(f); keep(); drawFilter(); run(); },
-    onPerPoint: (s) => { state.perPoint = s; keep(); drawFilter(); run(); },
+    onPerPoint: (s) => { state.perPoint = s; state.sort.key = s ? "pp" : "price"; state.sort.dir = 1; keep(); drawFilter(); run(); },
     onSaved: (list) => { state.saved = list; edited = true; keep(); drawFilter(); ready.then(writeSaved); },
   }), host);
 }
 
 /** Bind the tile after the page frame is drawn: show the filter, bring in the hub's saved filters, and run once if a filter was kept. */
 export function startHunt() {
+  if (state.perPoint) state.sort.key = "pp";
   drawFilter(); drawOut();
   { const out = document.getElementById("hunt-out"); if (out) bindSort(out, state.sort, drawOut); }
   ready = loadHubFilters().then((r) => {

@@ -63,7 +63,6 @@ const MODES = [["baskets", "Whole market"], ["groups", "Item types"], ["runs", "
 // one gain filter for every table: hides gains under X mesos or under Y% (both after the 3% tax)
 const bigEnough = (mesos, frac) => (!UI.minGain.mesos || (mesos ?? -Infinity) >= UI.minGain.mesos) && (!UI.minGain.pct || (frac ?? -Infinity) * 100 >= UI.minGain.pct);
 const gainFields = (id) => html`<div class="filters"><label class="field"><span class="field__label">Gain at least (mesos)</span><input data-mingain="mesos" id=${`${id}-m`} type="number" min="0" step="1000" .value=${live(String(UI.minGain.mesos))}></label><label class="field"><span class="field__label">Gain at least (%)</span><input data-mingain="pct" id=${`${id}-p`} type="number" min="0" step="1" .value=${live(String(UI.minGain.pct))}></label></div>`;
-const f30 = (perDay) => (perDay == null ? null : Math.pow(1 + perDay, 30) - 1);
 
 function inflation() {
   const b = INF.best;
@@ -97,7 +96,6 @@ const INFL_COLS = [
   { key: "perDay", label: "A day", num: true, cell: (r) => (r.perDay == null ? "—" : (r.perDay * 100).toFixed(2) + "%"), value: (r) => r.perDay },
   { key: "perWeek", label: "A week", num: true, cell: (r) => signed(r.perWeek, 1), value: (r) => r.perWeek },
   { key: "perMonth", label: "A month", num: true, cell: (r) => signed(r.perMonth, 0), value: (r) => r.perMonth },
-  { key: "f30", label: "Next 30 days", num: true, title: "Forecast: the daily rate carried forward 30 days", cell: (r) => (r.f30 == null ? "—" : toned(r.f30, signed(r.f30, 0))), value: (r) => r.f30 },
   { key: "lowDay", label: "Cheapest day", num: true, title: "Crates: median day after release when an item hit its lowest price", cell: (r) => (r.lowDay == null ? "—" : "day " + r.lowDay), value: (r) => r.lowDay },
   { key: "lowVsStart", label: "Low vs opening", num: true, cell: (r) => (r.lowVsStart == null ? "—" : toned(r.lowVsStart, signed(r.lowVsStart))), value: (r) => r.lowVsStart },
   { key: "nowVsLow", label: "Now vs low", num: true, cell: (r) => (r.nowVsLow == null ? "—" : toned(r.nowVsLow, signed(r.nowVsLow))), value: (r) => r.nowVsLow },
@@ -106,8 +104,8 @@ function drawInflation() {
   drawChart();
   draw(html`${MODES.map(([k, l]) => html`<button type="button" class=${`seg__btn${UI.kinds.includes(k) ? " is-active" : ""}`} data-mode=${k} aria-pressed=${String(UI.kinds.includes(k))}>${l}</button>`)}`, $("#infl-modes"));
   const rows = [];
-  if (UI.kinds.includes("baskets")) for (const [k, name, s] of BASKETS) { const x = INF.baskets[k]; if (x) rows.push({ kind: "Whole market", name, sub: s, items: x.items, perDay: x.perDay, perWeek: x.perWeek, perMonth: x.perMonth, f30: f30(x.perDay), days: x.daysUsed }); }
-  if (UI.kinds.includes("groups")) for (const g of INF.byGroup || []) rows.push({ kind: "Item type", name: g.group, sub: "", items: g.items, perDay: g.perDay, perWeek: g.perWeek, perMonth: g.perMonth, f30: f30(g.perDay) });
+  if (UI.kinds.includes("baskets")) for (const [k, name, s] of BASKETS) { const x = INF.baskets[k]; if (x) rows.push({ kind: "Whole market", name, sub: s, items: x.items, perDay: x.perDay, perWeek: x.perWeek, perMonth: x.perMonth, days: x.daysUsed }); }
+  if (UI.kinds.includes("groups")) for (const g of INF.byGroup || []) rows.push({ kind: "Item type", name: g.group, sub: "", items: g.items, perDay: g.perDay, perWeek: g.perWeek, perMonth: g.perMonth });
   if (UI.kinds.includes("runs")) for (const c of INF.crates || []) rows.push({ kind: "Crate", name: c.crate, sub: `released ${c.start}${c.period ? ", period " + c.period : ""}`, items: c.items, lowDay: c.lowDay, lowVsStart: c.lowVsStart, nowVsLow: c.nowVsLow });
   const q = UI.iq.toLowerCase(), shown = rows.filter((r) => !q || (r.name + " " + r.kind).toLowerCase().includes(q));
   draw(tableView({ columns: INFL_COLS, rows: shown, sort: UI.sort.infl, empty: "Pick at least one kind of row." }), $("#infl-table"));
@@ -204,7 +202,7 @@ function holdings() {
       <div class="filters"><label class="field"><span class="field__label">Growth a day at least (%)</span><input id="f-grow" type="number" step="0.1" .value=${String(f.minGrow ?? "")} placeholder="any"></label>
       <label class="field"><span class="field__label">30-day gain at least (%)</span><input id="f-g30" type="number" step="1" .value=${String(f.minG30 ?? "")} placeholder="any"></label>
       <label class="field"><span class="field__label">Look-alikes that rose at least (%)</span><input id="f-up" type="number" min="0" max="100" step="5" .value=${String(f.minUp ?? "")} placeholder="any"></label>
-      <label class="field field--check"><input id="f-live" type="checkbox" .checked=${!!f.live}> Only items with a current price</label></div>
+      <label class="field field--check"><input id="f-live" type="checkbox" .checked=${!!f.live}> Only items with a listed price (any date)</label></div>
     ${priceRangeView("pr-items")}
     ${gainFields("it-gain")}<div id="item-table"></div>`, { id: "sec-items" });
 }
@@ -220,7 +218,7 @@ function checkNote() {
 }
 function drawItemsNow() {
   const rows = filtered();
-  draw(html`<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with current cozy.markets or meso.watch prices)</p><p>${sourceCredit(MESOWATCH_CREDIT, " prices are part of these figures")}</p>${checkNote()}${tableView({ columns: ITEM_COLS, rows, sort: UI.sort.items, empty: "No item matches.", fit: true, rowKey: (r) => r.name })}`, $("#item-table"));
+  draw(html`<p class="small muted">${fmt(rows.length)} of ${fmt(INF.items.length)} items (${fmt(INF.items.filter((r) => r.sources?.includes("listed")).length)} with a listed cozy.markets or meso.watch price, of any date)</p><p>${sourceCredit(MESOWATCH_CREDIT, " prices are part of these figures")}</p>${checkNote()}${tableView({ columns: ITEM_COLS, rows, sort: UI.sort.items, empty: "No item matches.", fit: true, rowKey: (r) => r.name })}`, $("#item-table"));
 }
 function bindPrice() {
   bindPriceRange($("#pr-items"), UI.price, null, (v) => { UI.price = v; store("compass.price", UI.price); drawItems(); });
