@@ -45,7 +45,7 @@ Wide screens: the same page at 2560 and 3840 wide.
 
 **Inflation**
 
-<img src="docs/screenshots/f1-inflation.png" width="900" alt="Inflation">
+<img src="docs/screenshots/f1-inflation.png" width="670" alt="Inflation">
 
 **Market by item type**
 
@@ -53,11 +53,11 @@ Wide screens: the same page at 2560 and 3840 wide.
 
 **Crate forecast**
 
-<img src="docs/screenshots/f3-crate-forecast.png" width="900" alt="Crate forecast">
+<img src="docs/screenshots/f3-crate-forecast.png" width="700" alt="Crate forecast">
 
 **What to do with each item**
 
-<img src="docs/screenshots/f4-what-to-do.png" width="900" alt="What to do with each item">
+<img src="docs/screenshots/f4-what-to-do.png" width="730" alt="What to do with each item">
 
 **Data coverage and scanning**
 
