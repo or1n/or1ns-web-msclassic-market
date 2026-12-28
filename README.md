@@ -16,17 +16,13 @@
 
 Screenshots use public market data only; dark theme.
 
-<details>
-<summary><b>More screenshots (2)</b></summary>
-<br>
+### More screenshots
 
 Wide screens: the same page at 2560 and 3840 wide.
 
 <img src="docs/screenshots/market-2560.png" width="900" alt="Market">
 
 <img src="docs/screenshots/market-3840.png" width="900" alt="Market">
-
-</details>
 
 ## Features
 
@@ -39,31 +35,27 @@ Wide screens: the same page at 2560 and 3840 wide.
 | **Stat hunt** | Search the scanned listings by their stats: several conditions, cheapest per point ranked over every match, saved filters kept on the hub. |
 | **Data coverage and scanning** | A link to the hub's Data page, which shows what the hub holds, how fresh it is and what to scan next. |
 
-<details>
-<summary><b>Feature screenshots (5)</b></summary>
-<br>
+### Feature screenshots
 
 **Inflation**
 
-<img src="docs/screenshots/f1-inflation.png" width="670" alt="Inflation">
+<img src="docs/screenshots/f1-inflation.png" width="639" alt="Inflation">
 
 **Market by item type**
 
-<img src="docs/screenshots/f2-by-type.png" width="900" alt="Market by item type">
+<img src="docs/screenshots/f2-by-type.png" width="639" alt="Market by item type">
 
 **Crate forecast**
 
-<img src="docs/screenshots/f3-crate-forecast.png" width="700" alt="Crate forecast">
+<img src="docs/screenshots/f3-crate-forecast.png" width="639" alt="Crate forecast">
 
 **What to do with each item**
 
-<img src="docs/screenshots/f4-what-to-do.png" width="730" alt="What to do with each item">
+<img src="docs/screenshots/f4-what-to-do.png" width="639" alt="What to do with each item">
 
 **Data coverage and scanning**
 
-<img src="docs/screenshots/f5-data-coverage.png" width="900" alt="Data coverage and scanning">
-
-</details>
+<img src="docs/screenshots/f5-data-coverage.png" width="639" alt="Data coverage and scanning">
 
 ## How it is built
 
@@ -78,15 +70,11 @@ Wide screens: the same page at 2560 and 3840 wide.
 | **Safety** | Shared server guard: security headers, cross-site write check, rate limit with timed blocks; read-only page: it changes nothing on the hub |
 | **Quality** | `node:test` files next to the code; type check, lint, raw-HTML and secret scan before every release |
 
-<details>
-<summary><b>Coding notes</b></summary>
-<br>
+### Coding notes
 
 - One merged price series per item: the same day is never counted twice.
 - Inflation is built by the hub in workers and served as memoised, ETag-checked answers.
 - The equations are shown on the page with their live values.
-
-</details>
 
 ## Run
 
