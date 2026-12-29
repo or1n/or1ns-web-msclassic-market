@@ -22,7 +22,7 @@ import { itemIcon } from "/shared/js/item-icon.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { tileView as tile, badge as chip } from "/shared/js/parts.mjs";
 import { renderSeriesChart } from "/shared/js/chart.mjs";
-import { huntTile, startHunt } from "./hunt.mjs";
+import { huntTile, startHunt, redrawHunt } from "./hunt.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 
 /** @param {string} s @param {ParentNode} [r] @returns {any} */
@@ -31,6 +31,8 @@ const status = (t) => { const el = $("#status"); if (el) el.textContent = t; };
 const showError = (message, error) => { const host = $("#page"); if (host) draw(errorBanner({ message, error, onRetry: () => location.reload() }), host); };
 let INF = null, INS = new Map(), TYPES = null;   // INS: Cash Shop insight per item name (worn, advice); TYPES: market per item type
 const nk = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// the game's picture before an item name (a "?" until the pictures arrived, or when the game has none)
+const pic = (i) => itemIcon({ icon: GAMEICON.get(nk(i.label || i.name)), name: i.label || i.name }, { size: 20 });
 // every "compass.*" setting is one hub document per profile (lib/prefs-doc.mjs); localStorage stays the instant first paint and the offline copy
 const mirror = appPrefs({
   app: "market", onStatus: (_s, t) => { try { status(t); } catch { /* page not ready */ } },
@@ -113,7 +115,7 @@ function drawInflation() {
 
 const when = (iso) => html`${dayText(iso)}<br><small class="muted">${ago(iso)}</small>`;
 const crateCols = (withCrate) => [
-  { key: "name", label: "Item", cell: (i) => html`<span class="strong">${itemLink({ name: i.name })}</span>${withCrate ? html`<br><small class="muted">${i.crate}</small> ${statusChip(i.status)}` : nothing}${i.extreme ? html` ${chip("extreme", "good")}` : nothing}`, value: (i) => i.name },
+  { key: "name", label: "Item", cell: (i) => html`${pic(i)} <span class="strong">${itemLink({ name: i.name }, i.label)}</span>${withCrate ? html`<br><small class="muted">${i.crate}</small> ${statusChip(i.status)}` : nothing}${i.extreme ? html` ${chip("extreme", "good")}` : nothing}`, value: (i) => i.name },
   { key: "price", label: "Price now", num: true, cell: (i) => meso(i.price), value: (i) => i.price },
   { key: "buyOn", label: "Cheapest", cell: (i) => html`${when(i.buyOn)} ${i.passed ? chip("passed", "muted") : i.buyNow ? chip("now", "good") : chip("ahead", "info")}`, value: (i) => i.buyOn },
   { key: "low", label: "Low expected", num: true, cell: (i) => (i.expectedLow ? html`${meso(i.expectedLow)}${sub(`${signed(i.lowVsNow, 0)} vs now`)}` : html`<small class="muted">already past</small>`), value: (i) => i.expectedLow },
@@ -165,7 +167,7 @@ const CALLTONE = { buy: "good", hold: "info", sell: "bad", unknown: "muted" };
 const rateTxt = (r) => (r.rate ? `${signed(r.rate.day, 2)}/day · ${signed(r.rate.hour, 3)}/h` : "");
 const statesView = (r) => r.states.slice(0, 3).map((s, i) => html`${i ? html`<br>` : nothing}${s.clean ? "clean " : ""}${s.slots}/${r.maxSlots} slots: ${pct(s.share, 0)} of sales, ${meso(s.median)}`);
 const ITEM_COLS = [
-  { key: "name", label: "Item", cell: (r) => html`<span class="strong">${itemLink({ name: r.name })}</span>${r.extreme ? html` ${chip("extreme", "good")}` : nothing}${sub(`${r.group}${r.from?.length ? " · " + r.from.join(", ") : ""}`)}${r.states?.length ? html`<br><small class="muted" title="Which state sells: sales of the last 60 days by slots left">${statesView(r)}</small>` : nothing}`, value: (r) => r.name },
+  { key: "name", label: "Item", cell: (r) => html`${pic(r)} <span class="strong">${itemLink({ name: r.name }, r.label)}</span>${r.extreme ? html` ${chip("extreme", "good")}` : nothing}${sub(`${r.group}${r.from?.length ? " · " + r.from.join(", ") : ""}`)}${r.states?.length ? html`<br><small class="muted" title="Which state sells: sales of the last 60 days by slots left">${statesView(r)}</small>` : nothing}`, value: (r) => r.name },
   { key: "play", label: "Call", title: "Now: the last two weeks. 30 days: what look-alike items did next", cell: (r) => html`${chip(PLAY[r.play].label, PLAY[r.play].tone)} ${r.call30 ? chip(r.call30.call, CALLTONE[r.call30.call] || "muted") : nothing}${sub(r.call30?.why || r.why || "")}`, value: (r) => r.call30?.call || r.play },
   { key: "price", label: "Price", num: true, cell: (r) => meso(r.price), value: (r) => r.price },
   { key: "recent", label: "Real trend a day", num: true, title: "Inflation taken out: 14 days, below it 30 days", cell: (r) => html`${r.recent?.perDay == null ? "—" : toned(r.recent.perDay, signed(r.recent.perDay, 1))}${r.recent?.perDayLong == null ? nothing : sub(`${signed(r.recent.perDayLong, 1)} (30 d)`)}`, value: (r) => r.recent?.perDay },
@@ -178,7 +180,7 @@ const ITEM_COLS = [
 function holdings() {
   const groups = [...new Set(INF.items.map((r) => r.group))].sort(), counts = Object.fromEntries(Object.keys(PLAY).map((k) => [k, INF.items.filter((r) => r.play === k).length]));
   const top = (k, n = 5) => INF.items.filter((r) => r.play === k).sort((a, b) => (b.score ?? -9) - (a.score ?? -9)).slice(0, n);
-  const items = (rows, f) => (rows.length ? rows.map((r) => html`<li>${itemIcon({ icon: GAMEICON.get(nk(r.name)), name: r.name }, { size: 20 })} ${r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`);
+  const items = (rows, f) => (rows.length ? rows.map((r) => html`<li>${itemIcon({ icon: GAMEICON.get(nk(r.name)), name: r.name }, { size: 20 })} ${r.label || r.name} <span class="muted">${f(r)}</span></li>`) : html`<li class="muted">none right now</li>`);
   const li = (rows, f) => html`<ul class="small">${items(rows, f)}</ul>`;
   const rec = (r) => (r.recent?.perDay == null ? "" : signed(r.recent.perDay, 1) + " a day");
   const card = (k, n, f) => html`<div class="play-card" data-play=${k} tabindex="0" role="button" title="Show these in the table below"><h3>${chip(PLAY[k].label, PLAY[k].tone)} ${counts[k]}</h3><p class="small muted">${PLAY[k].how}</p>${li(top(k, n), f)}</div>`;
@@ -234,7 +236,7 @@ function page() {
   const frame = () => html`${inflation()}${types()}${forecast()}${huntTile()}${holdings()}${tile("Data coverage and scanning", html`<p>What the hub holds for every item (icons, current prices, listings, price history, when it was last checked) and the tools to scan more live in the Wiki: <a href="/wiki/data.html">open the Data page</a>.</p>`, { id: "sec-data" })}`;
   // the frame is drawn once (its blocks can be dragged and resized afterwards); only the live parts inside redraw
   draw(frame(), p);
-  drawInflation(); drawPhase(); drawCrates(); drawItems(); startHunt();
+  drawInflation(); drawPhase(); drawCrates(); drawItems(); startHunt(pic);
   p.addEventListener("click", (e) => {
     const c = /** @type {any} */ (e.target).closest("[data-crate]");
     if (c) { UI.crate = c.dataset.crate === "all" ? "all" : Number(c.dataset.crate); drawCrates(); return; }
@@ -298,7 +300,7 @@ async function main() {
     if (ci?.items) INS = new Map(ci.items.map((x) => [nk(x.name), x]));
     if (gi) GAMEICON = new Map(gi.filter((g) => g.name && g.icon).map((g) => [nk(g.name), hubUrl(g.icon)]));
     for (const [name, url] of Object.entries(ni || {})) if (!GAMEICON.has(nk(name))) GAMEICON.set(nk(name), hubUrl(url));
-    drawInflation(); drawCrates(); drawItems(); REFILL_PLAYS();
+    drawInflation(); drawCrates(); drawItems(); REFILL_PLAYS(); redrawHunt();
     status(`Prices up to ${INF.lastDay}; ${INF.items.length} items.`);
   } });
 }

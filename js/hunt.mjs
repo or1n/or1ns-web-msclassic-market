@@ -23,7 +23,7 @@ export function huntTile() {
 function columns() {
   const stats = [...new Set(state.filter.rules.map((r) => r.stat))];
   return [
-    { key: "name", label: "Item" },
+    { key: "name", label: "Item", cell: (r) => html`${pic(r)} ${r.name}` },
     { key: "price", label: "Price", num: true, cell: (r) => meso(r.price) },
     { key: "slots", label: "Slots", num: true, cell: (r) => (r.slots == null ? "—" : r.slots) },
     ...stats.map((s) => ({ key: "s_" + s, label: LABEL[s] || s, num: true, cell: (r) => (r["s_" + s] == null ? "—" : fmt(r["s_" + s], 0)) })),
@@ -44,6 +44,8 @@ const synced = () => { try { return localStorage.getItem(SYNCED) === "1"; } catc
 const setSynced = (on) => { try { on ? localStorage.setItem(SYNCED, "1") : localStorage.removeItem(SYNCED); } catch { /* blocked */ } };
 /** @type {Promise<unknown>} */ let ready = Promise.resolve();   // the hub's list arriving
 let edited = false;
+/** The game picture of a row; the page gives it (it holds the pictures). @type {(r: any) => unknown} */ let pic = () => "";
+export const redrawHunt = () => drawOut();
 async function writeSaved() {
   const r = await saveHubFilters(state.saved);
   setSynced(r.fromHub);   // a write that did not arrive is merged next time
@@ -86,7 +88,9 @@ function drawFilter() {
 }
 
 /** Bind the tile after the page frame is drawn: show the filter, bring in the hub's saved filters, and run once if a filter was kept. */
-export function startHunt() {
+/** @param {(r: any) => unknown} [picOf] */
+export function startHunt(picOf) {
+  if (picOf) pic = picOf;
   if (state.perPoint) state.sort.key = "pp";
   drawFilter(); drawOut();
   { const out = document.getElementById("hunt-out"); if (out) bindSort(out, state.sort, drawOut); }
